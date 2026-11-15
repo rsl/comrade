@@ -95,7 +95,7 @@
             <span class="c-rail-label mb-0">Recent</span>
             <button type="button" data-sidebar-edit-target="toggle" data-action="sidebar-edit#toggle" class="c-rail-link c-rail-link-hot cursor-pointer">Edit</button>
           </div>
-          <nav class="-mx-[0.8125rem] min-h-0 flex-1 overflow-y-auto" aria-label="Recent conversations">
+          <nav class="-mx-[0.8125rem] min-h-0 flex-1 overflow-y-auto" aria-label="Recent conversations" data-controller="rail-scroll" data-action="scroll->rail-scroll#scroll">
             <% Conversation.live.for_enlistee(current_enlistee).order(id: :desc).limit(20).each_with_index do |conversation, index| %>
               <%= tag.div id: dom_id(conversation), class: 'flex items-start' do %>
                 <%= link_to conversation_path(conversation), data: { action: 'sidebar-drawer#navigate' },
