@@ -44,7 +44,7 @@
       and the ☰ until the reader chooses — "stay in the commune" reveals
       them client-side along with the composer. %>
   <% gated = current_enlistee.blank? && request.path.in?([root_path, conversations_path]) %>
-  <% edition_word = Time.current.hour < 12 ? 'morning edition' : Time.current.hour < 18 ? 'afternoon edition' : 'evening edition' %>
+  <% edition_word = Time.current.hour < 12 ? 'morning dispatch' : Time.current.hour < 18 ? 'afternoon dispatch' : 'evening dispatch' %>
   <body class="c-beyond font-serif text-newsprint-dim antialiased overflow-hidden" data-controller="sidebar-drawer lightbox" data-action="keydown->lightbox#keydown">
     <%# Narrow viewports: the ☰ summons the rail as an overlay drawer from
         the right; a tap outside or on a conversation dismisses it. The ☰
@@ -58,10 +58,9 @@
           <span>Comrade</span>
           <svg class="c-poster-star" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" /></svg>
         <% end %>
-        <%# The reserved title row's heir: a fresh chat reads the date and
-            edition; a show page reads the conversation's working title —
-            the stream reader fills it there (fresh pages only). %>
-        <span id="edition-band" class="c-edition-band"><%= content_for?(:edition) ? yield(:edition) : "#{ Date.current.strftime('%a %b %-d') } · #{ edition_word }" %></span>
+        <%# The colophon row: date and dispatch, steady on every page —
+            it never carries the conversation title. %>
+        <span id="edition-band" class="c-edition-band"><%= Date.current.strftime('%a %b %-d') %> · <%= edition_word %></span>
       </header>
       <div class="c-mast-sub">
         <p class="c-tagline">Seize the means of information retrieval.</p>

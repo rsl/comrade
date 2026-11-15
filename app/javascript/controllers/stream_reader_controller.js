@@ -607,19 +607,6 @@ export default class extends Controller {
       `<div class="c-q"><span class="c-node c-node-live"></span>${this.turnHtml("user", content, images)}</div>` +
       `<div class="c-a-wrap">${this.turnHtml("assistant", "")}</div>`
     cols.append(shell)
-    // The reserved title row's heir: the masthead's edition band reads
-    // the working title — truncated exactly like Conversation.start! (an
-    // image-only send names itself the same way the server's fallback
-    // does) — so the band reads the same before and after the
-    // Turbo.visit swap. Fresh pages only: a show page's band already
-    // carries the conversation's title.
-    if (this.freshValue) {
-      const band = document.getElementById("edition-band")
-      if (band) {
-        band.textContent =
-          content.replace(/\s+/g, " ").slice(0, 50) || (images.length === 1 ? "Image" : `${images.length} images`)
-      }
-    }
     const answer = shell.querySelector(".c-a-wrap article")
     // Streamed text renders in final color from the start — no
     // provisional faint pass.

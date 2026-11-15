@@ -1,6 +1,5 @@
-<%# The show page: the masthead's edition band carries the conversation's
-    working title; the sub-band carries the archive affordance. %>
-<% content_for :edition, @conversation.title.presence || '(Untitled)' %>
+<%# The show page: the masthead band stays the steady date + dispatch
+    colophon; the sub-band carries the archive affordance. %>
 <% content_for :editions do %>
   <% if @conversation.archived? %>
     <%= button_to 'unarchive', unarchive_conversation_path(@conversation), method: :patch, class: 'c-ed-link cursor-pointer' %>
