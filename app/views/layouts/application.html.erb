@@ -67,10 +67,10 @@
         <nav class="ml-auto flex items-baseline gap-3 overflow-hidden" aria-label="Editions">
           <%= yield :editions %>
           <div class="c-ed-right">
-            <%= link_to '+ new', root_path, title: 'New conversation', class: 'c-ed-link' %>
-            <%= link_to 'all', all_conversations_path, class: 'c-ed-link' %>
+            <%= link_to '+ new', root_path, title: 'New conversation', data: { turbo_frame: 'main', turbo_action: 'advance' }, class: 'c-ed-link' %>
+            <%= link_to 'all', all_conversations_path, data: { turbo_frame: 'main', turbo_action: 'advance' }, class: 'c-ed-link' %>
             <% if Conversation.archived.for_enlistee(current_enlistee).exists? %>
-              <%= link_to 'archived', archived_conversations_path, class: 'c-ed-link' %>
+              <%= link_to 'archived', archived_conversations_path, data: { turbo_frame: 'main', turbo_action: 'advance' }, class: 'c-ed-link' %>
             <% end %>
           </div>
         </nav>
@@ -82,7 +82,15 @@
             z-20 outranks it everywhere. %>
         <div data-sidebar-drawer-target="backdrop" class="fixed inset-0 z-10 hidden bg-black/60 sm:hidden"></div>
         <main class="relative flex min-w-0 flex-1 flex-col">
-          <%= yield %>
+          <%# The whole transcript column is one Turbo frame: rail and
+              masthead never swap on navigation — the rail keeps its
+              scroll, its edit mode, and its highlight. The frame itself
+              is display: contents, so the layout never sees it. Links
+              inside target it natively; rail and sub-nav links name it
+              with data-turbo-frame. %>
+          <%= tag.turbo_frame nil, id: 'main', class: 'contents' do %>
+            <%= yield %>
+          <% end %>
         </main>
         <%= tag.aside class: class_names('c-rail', 'hidden': gated, 'max-sm:fixed max-sm:inset-y-0 max-sm:right-0 max-sm:z-20 max-sm:w-[min(300px,85vw)] max-sm:translate-x-full max-sm:shadow-2xl': true),
               'data-gate-sidebar': true, 'data-sidebar-drawer-target': 'drawer', data: { controller: 'sidebar-edit' } do %>
@@ -96,22 +104,13 @@
             <button type="button" data-sidebar-edit-target="toggle" data-action="sidebar-edit#toggle" class="c-rail-link c-rail-link-hot cursor-pointer">Edit</button>
           </div>
           <nav class="-mx-[0.8125rem] min-h-0 flex-1 overflow-y-auto" aria-label="Recent conversations" data-controller="rail-scroll" data-action="scroll->rail-scroll#scroll">
-            <% Conversation.live.for_enlistee(current_enlistee).order(id: :desc).limit(20).each_with_index do |conversation, index| %>
-              <%= tag.div id: dom_id(conversation), class: 'flex items-start' do %>
-                <%= link_to conversation_path(conversation), data: { action: 'sidebar-drawer#navigate' },
-                      class: class_names('c-idx min-w-0 grow', 'on': request.path == conversation_path(conversation)) do %>
-                  <span class="c-idx-num"><%= format('%02d', index + 1) %></span>
-                  <span class="c-idx-title"><%= conversation.title.presence || '(Untitled)' %></span>
-                  <span class="c-idx-meta"><%= conversation.created_at.strftime('%a') %> · <%= conversation.messages.count %> turns</span>
-                <% end %>
-                <%# No × for the conversation you're in: archiving it would
-                    yank the page out from under you. Leave first, then archive. %>
-                <% if request.path != conversation_path(conversation) %>
-                  <%= link_to '×', archive_conversation_path(conversation), title: 'Archive',
-                        data: { turbo_method: :patch, sidebar_edit_target: 'archive' },
-                        class: 'hidden shrink-0 cursor-pointer px-1 pt-1 font-mono text-[0.594rem] text-kiosk hover:text-red-text' %>
-                <% end %>
-              <% end %>
+            <%# The rows live in a srcless Turbo frame: the initial render
+                stands in, and the rail-scroll controller points the frame
+                at the new pathname after each main-frame navigation — the
+                refetch brings new conversations in and archived ones out
+                without swapping the rail itself. %>
+            <%= tag.turbo_frame nil, id: 'rail-recents', class: 'contents' do %>
+              <%= render 'layouts/rail_recents' %>
             <% end %>
           </nav>
           <%# Identity closes the rail: who you are, how comrade talks to

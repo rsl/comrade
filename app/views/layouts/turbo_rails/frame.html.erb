@@ -1,0 +1,18 @@
+<%# Turbo-rails swaps this minimal layout in for frame requests (the
+    Turbo-Frame header). The app drives two frames: main (the whole
+    transcript column — every view lives inside it) and rail-recents
+    (the rail's rows, re-fetched by the rail-scroll controller after
+    main navigations; its content is layout-owned, so the yield is
+    beside the point). Each response re-wraps in the matching frame
+    element — the client extracts it by id. The class matters: Turbo
+    may replace the frame element wholesale, and display: contents is
+    what keeps the layout's flex column passing through the frame. %>
+<% if turbo_frame_request_id == 'rail-recents' %>
+  <%= tag.turbo_frame nil, id: 'rail-recents', class: 'contents' do %>
+    <%= render 'layouts/rail_recents' %>
+  <% end %>
+<% else %>
+  <%= tag.turbo_frame nil, id: turbo_frame_request_id, class: 'contents' do %>
+    <%= yield %>
+  <% end %>
+<% end %>

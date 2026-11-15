@@ -33,7 +33,10 @@
             <p class="c-tagline mt-2">Seize the means of information retrieval.</p>
             <p class="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-newsprint-dim">Comrade runs on a machine in this house. The model that answers lives here, the record of what's asked stays here, and the only people who can reach it are on this network. When you search, the question goes out to the open web — that's what searching is.</p>
             <p class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-newsprint-dim">The commune takes anyone, and what's asked there sits in the open for the whole household. Or use a handle, and your conversations stay under it: not really private, but basically, yeh?</p>
-            <%= form_with url: enlistment_path, class: 'mx-auto mt-6 flex max-w-md items-center' do |form| %>
+            <%# Enlistment must swap the whole page: the rail un-hides and
+                the identity chip re-renders — a frame visit would leave
+                both stale. %>
+            <%= form_with url: enlistment_path, data: { turbo_frame: '_top' }, class: 'mx-auto mt-6 flex max-w-md items-center' do |form| %>
               <%= form.text_field :name, required: true, maxlength: 40, autocomplete: 'off',
                     placeholder: 'What should we call you?', 'aria-label': 'What should we call you?',
                     class: 'min-w-0 grow border border-hairline bg-panel px-4 py-3 font-serif leading-snug text-newsprint placeholder:text-kiosk focus:border-kiosk focus:outline-none' %>
