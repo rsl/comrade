@@ -84,13 +84,8 @@ RSpec.describe 'Messages', type: :request do
         post conversation_messages_path(conversation), params: { content: 'a question', retry: true }
       end.not_to change(Message, :count)
 
-      expect(response.body).to include('duplicate')
+      expect(response.body).to include('"type":"duplicate"')
       expect(response.body).to include('data: [DONE]')
-      # NOTE: the duplicate event rides double-encoded on the wire —
-      # duplicate_stream yields pre-formatted SSE lines and
-      # reply_enumerator re-wraps them with to_json — so the client sees
-      # a string, not {type: 'duplicate'}. Logged in the handoff; the
-      # spec pins the observable wire, not the intended shape.
     end
 
     it 'retries genuinely when only tool rows stand behind the question' do

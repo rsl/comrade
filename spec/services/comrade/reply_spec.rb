@@ -250,12 +250,10 @@ RSpec.describe Comrade::Reply do
       expect(row.content).to eq('Unknown tool: spreadsheet')
     end
 
-    it 'lets unparseable tool arguments die — the execute_tool rescue never sees them' do
-      # The parse happens in run_tool_call, before execute_tool's
-      # JSON::ParserError rescue — the "Invalid tool arguments" arm is
-      # dead code for its stated purpose and the error kills the stream
-      # (the transport turns it into an error event). Logged in the
-      # handoff; this spec pins the current behavior.
+    it 'answers unparseable tool arguments without dying' do
+      # The parse happens in run_tool_call, whose JSON::ParserError
+      # rescue answers the miss as a tool result — the model corrects
+      # course instead of the stream dying.
       conversation = Conversation.create!
       reply = Comrade::Reply.new(conversation: conversation, content: 'a question')
       reply.append_message(role: 'user', content: 'a question')
@@ -266,7 +264,11 @@ RSpec.describe Comrade::Reply do
       ]
       allow(reply).to receive(:stream_pass).and_return(*frames)
 
-      expect { reply.enumerator.each { |event| event } }.to raise_error(JSON::ParserError)
+      reply.enumerator.each { |event| event }
+
+      row = conversation.messages.where(role: 'tool').last
+      expect(row.content).to eq('Invalid tool arguments')
+      expect(row.tool_payload['tool_call_id']).to eq('call_0')
     end
   end
 end

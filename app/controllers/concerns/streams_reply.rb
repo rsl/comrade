@@ -98,10 +98,12 @@ module StreamsReply
   end
 
   # The already-answered retry: no new work, just the events the client
-  # needs to treat the turn as complete.
+  # needs to treat the turn as complete. The hash rides raw —
+  # reply_enumerator does the SSE wrapping, so yielding a pre-formatted
+  # line here would double-encode it.
   def duplicate_stream
     Enumerator.new do |yielder|
-      yielder << "data: #{ { type: 'duplicate' }.to_json }\n\n"
+      yielder << { type: 'duplicate' }
       yielder << "data: [DONE]\n\n"
     end
   end

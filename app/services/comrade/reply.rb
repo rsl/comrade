@@ -259,6 +259,18 @@ module Comrade
         tool_payload: { arguments: arguments, tool_call_id: tool_call[:id] }.merge(extra),
       )
       found
+    rescue JSON::ParserError
+      # Unparseable tool arguments are answered, not fatal — the model
+      # gets the miss as a tool result and can correct course. The
+      # rescue must reach the parse, which happens here, not in
+      # execute_tool.
+      append_message(
+        role: 'tool',
+        content: 'Invalid tool arguments',
+        tool_name: tool_call[:name],
+        tool_payload: { arguments: {}, tool_call_id: tool_call[:id] },
+      )
+      []
     end
 
     # One streaming request/response pass. Text deltas flow out as events;
@@ -334,8 +346,6 @@ module Comrade
       log_turn(tool_log_line(name, arguments))
       yielder << { type: 'tool', name: name }.merge(arguments)
       dispatch_tool(name, arguments, offset)
-    rescue JSON::ParserError
-      ['Invalid tool arguments', [], {}]
     end
 
     # The foreman's log line for a tool round — the same words the client
