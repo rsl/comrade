@@ -31,7 +31,7 @@ class ConversationsController < ApplicationController
     conversation.archive
     if remove_row_in_place?(conversation)
       render turbo_stream: turbo_stream.remove(conversation)
-        .concat(turbo_stream.remove("listing_#{ dom_id(conversation) }"))
+        .concat(turbo_stream.remove("listing_#{ view_context.dom_id(conversation) }"))
     else
       redirect_back_or_to root_path
     end
