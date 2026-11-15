@@ -134,7 +134,7 @@ RSpec.describe 'Conversations', type: :request do
         tool_payload: { 'arguments' => { 'query' => 'lanterns' }, 'tool_call_id' => 'call_0' },
       )
       conversation.messages.create!(
-        role: 'assistant', content: 'Kerosene, mostly.',
+        role: 'assistant', content: 'Kerosene [1], mostly.',
         citations: [{ 'title' => 'Forbes', 'url' => 'https://forbes.com/lanterns' }],
         stats: { 'model' => 'test-model', 'total_ms' => 1234 },
       )
@@ -146,7 +146,13 @@ RSpec.describe 'Conversations', type: :request do
       expect(response.body.scan('c-tool-chip').count).to eq(1)
       expect(response.body).to include('searched for:')
       expect(response.body.scan('class="c-answer"').count).to eq(1)
-      expect(response.body).to include('Kerosene, mostly.')
+      # The resolved [1] renders as the citation superscript — the
+      # sentinel pair survives the markdown render, the sup markup is
+      # byte-identical with the stream reader's citeSupHtml.
+      expect(response.body).to include(
+        '<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="1">1</sup>'
+      )
+      expect(response.body).not_to include('[1]')
       # The null-content tool_calls frame must not become a second answer
       # article — the chips stay pending for the answering turn.
       expect(response.body).to include('c-note')

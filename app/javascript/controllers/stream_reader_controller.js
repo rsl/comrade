@@ -925,12 +925,12 @@ export default class extends Controller {
   // End-of-stream formatting: paragraphs split on blank lines, each
   // rendered as markdown (the model writes markdown); inline [n] markers
   // plus the model's "Sources:" footer are consumed as the
-  // paragraph→source signal and stripped — their sources print in the
-  // turn's margin note card, superscripts never appear (slice 2). During
-  // the stream the markers show as literal text (they can split across
-  // deltas), so the transformation waits for the whole answer. Text is
-  // escaped before parsing so the model's output can never carry live
-  // HTML through marked.
+  // paragraph→source signal — resolved markers render as superscripts
+  // tied to the turn's margin note card (slice 2), their sources print
+  // in the card. During the stream the markers show as literal text
+  // (they can split across deltas), so the transformation waits for the
+  // whole answer. Text is escaped before parsing so the model's output
+  // can never carry live HTML through marked.
   renderCitations(answer) {
     const citations = this.pendingCitations || []
     // The final pass's div — after tool rounds it's the last content div,
@@ -974,10 +974,10 @@ export default class extends Controller {
     // no inline markers (deep-lane drift) falls back to the footer's own
     // list. Twin of turn_sources in sources_helper.rb.
     const noteSources = []
-    const remember = (n, cited) => {
+    const remember = (n, cited, numbered = true) => {
       const citation = citations.find((c) => c.url === cited.url)
       const source = citation || { url: cited.url, title: cited.title || new URL(cited.url).host }
-      if (!noteSources.some((s) => s.url === source.url)) noteSources.push({ n, url: source.url, title: source.title })
+      if (!noteSources.some((s) => s.url === source.url)) noteSources.push({ n: numbered ? n : null, url: source.url, title: source.title })
     }
     let resolved = false
     const html = body.split(/\n\n+/).map((paragraph) => {
@@ -986,14 +986,19 @@ export default class extends Controller {
         if (!cited) return marker
         resolved = true
         remember(parseInt(n), cited)
-        return ""
+        // The sentinel pair survives marked as inert text; citeSupHtml
+        // swaps it for the sup markup after the render. Twin of
+        // strip_resolved_markers + cite_sup_html in sources_helper.rb.
+        return `\uE000${n}\uE001`
       })
       return marked.parse(escape(plain), { breaks: true })
     }).join("")
     if (footerDeclared && !resolved) {
-      Object.keys(markerSources).sort((a, b) => a - b).forEach((n) => remember(parseInt(n), markerSources[n]))
+      // Footer-fallback sources have no inline marker in the text — they
+      // render numberless (a col-2 number must match a col-1 superscript).
+      Object.keys(markerSources).sort((a, b) => a - b).forEach((n) => remember(parseInt(n), markerSources[n], false))
     }
-    content.innerHTML = html
+    content.innerHTML = this.citeSupHtml(html)
     this.fillNote(answer, noteSources, escape)
     // Completion merges the foreman into the action line: the status
     // line and its live log retire, the merged line carries the dot and
@@ -1011,6 +1016,29 @@ export default class extends Controller {
     this.appendTurnLogPre(answer)
     this.pendingCitations = null
     this.pendingStats = null
+  }
+
+  // The sentinel pair a resolved marker became (see renderCitations),
+  // swapped for the sup markup after the markdown render — the same
+  // string the server's cite_sup_html produces, byte for byte. The sup's
+  // click flashes the matching note-card line (flashCite); the card sits
+  // beside the answer, so no scroll.
+  citeSupHtml(html) {
+    return html.replace(/\uE000(\d+)\uE001/g, (_match, n) =>
+      `<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="${n}">${n}</sup>`)
+  }
+
+  // A clicked citation superscript pulses its note-card line: the line
+  // in this turn's card whose leading number matches the sup's. The
+  // card is the margin note beside the answer — a flash, not a scroll.
+  flashCite(event) {
+    const n = event.currentTarget.dataset.citeN
+    const shell = event.currentTarget.closest(".c-turn")
+    const line = [...(shell?.querySelectorAll(".c-note-line") ?? [])]
+      .find((el) => el.querySelector("em")?.textContent === n)
+    if (!line) return
+    line.classList.add("c-cite-flash")
+    setTimeout(() => line.classList.remove("c-cite-flash"), 1200)
   }
 
   // The margin-note card: the exchange's note number, then one line per
@@ -1036,8 +1064,15 @@ export default class extends Controller {
       const block = answer.querySelector(".c-answer-block")
       ;(block || answer).after(note)
     }
-    const lines = sources.map((source) =>
-      `<span class="c-note-line"><em>${source.n}</em> · <a href="${escape(source.url)}" target="_blank" rel="noopener">${escape(source.title || source.url)}</a> <a href="#" data-title="${escape(source.title || "")}" data-url="${escape(source.url)}" data-action="stream-reader#goDeeper" class="go-deeper">go deeper</a></span>`)
+    // Numbered lines last: a line following a number can read as nested
+    // under it, so numbers close the card. Twin of note_card's partition
+    // in sources_helper.rb.
+    const plain = sources.filter((s) => s.n == null)
+    const numbered = sources.filter((s) => s.n != null)
+    const lines = plain.concat(numbered).map((source) => {
+      const lead = source.n != null ? `<em>${source.n}</em> · ` : ""
+      return `<span class="c-note-line">${lead}<a href="${escape(source.url)}" target="_blank" rel="noopener">${escape(source.title || source.url)}</a> <a href="#" data-title="${escape(source.title || "")}" data-url="${escape(source.url)}" data-action="stream-reader#goDeeper" class="go-deeper">go deeper</a></span>`
+    })
     if (!lines.length) lines.push('<span class="c-note-line">none — from model knowledge</span>')
     note.innerHTML = `<b class="c-note-num">${number}</b>${lines.join("")}`
   }

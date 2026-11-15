@@ -315,6 +315,35 @@
     color: var(--color-newsprint);
   }
 
+  /* The citation superscript in answer text (slice 2): the resolved [n]
+     marker's heir, mono and gold like the note card's numbers. The click
+     flashes the matching note line — the card sits beside the answer,
+     same grid row, so the affordance is a pulse, never a scroll. */
+  .c-cite {
+    @apply cursor-pointer font-mono font-medium text-gold;
+    font-size: 0.625rem;
+    line-height: 0;
+    margin-left: 0.125em;
+    letter-spacing: 0;
+  }
+
+  .c-note-line.c-cite-flash {
+    animation: cite-flash 1.2s ease-out;
+  }
+
+  @keyframes cite-flash {
+    0%,
+    60% {
+      color: var(--color-newsprint);
+      background: rgba(217, 164, 65, 0.22);
+    }
+
+    100% {
+      color: inherit;
+      background: transparent;
+    }
+  }
+
   /* ── Turn anatomy ─────────────────────────────────────────── */
 
   .c-turn-label {

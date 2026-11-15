@@ -1,10 +1,11 @@
 # The provenance render contract: how inline [n] markers, the model's
 # Sources: footer, and the row's canonical citations combine into the
-# turn's margin note card. The paragraphs render bare — markers are
-# consumed, sources live in the note (turn_sources/note_card). All
-# shapes are hermetic — literal content strings modeled on the
-# real failing rows (fast-lane footerless answers, 2026-11-12). The JS
-# twin (renderCitations) is review-locked, not spec-locked.
+# turn's margin note card. Resolved markers render as citation
+# superscripts in the paragraphs (slice 2); their sources live in the
+# note (turn_sources/note_card). All shapes are hermetic — literal
+# content strings modeled on the real failing rows (fast-lane footerless
+# answers, 2026-11-12). The JS twin (renderCitations) is review-locked,
+# not spec-locked.
 require 'rails_helper'
 
 RSpec.describe SourcesHelper, type: :helper do
@@ -22,7 +23,7 @@ RSpec.describe SourcesHelper, type: :helper do
 
       html = helper.cited_paragraphs(answer)
 
-      expect(html).to include('The dog comes from a Hunter quest.')
+      expect(html).to include('The dog comes from a Hunter quest<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="1">1</sup>.')
       expect(html).not_to include('[1]')
       expect(html).not_to include('[2]')
       expect(html).not_to include('href=')
@@ -43,7 +44,7 @@ RSpec.describe SourcesHelper, type: :helper do
 
       html = helper.cited_paragraphs(answer)
 
-      expect(html).to include('Rumors spread.')
+      expect(html).to include('Rumors spread<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="1">1</sup>.')
 
       expect(helper.turn_sources(answer)).to eq(
         [{ 'n' => 1, 'url' => 'https://polygon.com/lanterns', 'title' => 'Polygon' }],
@@ -89,7 +90,7 @@ RSpec.describe SourcesHelper, type: :helper do
       expect(html).not_to include('href=')
 
       expect(helper.turn_sources(answer)).to eq(
-        [{ 'n' => 1, 'url' => 'https://enshrouded.wiki.gg/gems', 'title' => 'Gem Wiki' }],
+        [{ 'n' => nil, 'url' => 'https://enshrouded.wiki.gg/gems', 'title' => 'Gem Wiki' }],
       )
     end
 
@@ -105,7 +106,7 @@ RSpec.describe SourcesHelper, type: :helper do
 
       html = helper.cited_paragraphs(answer)
 
-      expect(html).to include('The map is an estimate, and it spread through reposts.')
+      expect(html).to include('The map is an estimate<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="1">1</sup>, and it spread through reposts<sup class="c-cite" data-action="click->stream-reader#flashCite" data-cite-n="3">3</sup>.')
 
       expect(helper.turn_sources(answer)).to eq(
         [{ 'n' => 1, 'url' => 'https://tiktok.com/map', 'title' => 'The Map' }],
