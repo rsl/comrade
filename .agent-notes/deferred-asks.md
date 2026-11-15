@@ -20,5 +20,12 @@ summary: Deferred asks and permission boundaries from the Ledger slice-1 build s
 
 # Spec-session findings (2026-11-14, rsl-image-attachments)
 
-- **Duplicate retry event is double-encoded on the wire.** `StreamsReply#duplicate_stream` yields pre-formatted SSE lines (`data: {...}\n\n`), but `reply_enumerator` re-wraps every yielded value with `to_json` — the client receives `data: "data: {\"type\":\"duplicate\"}\n\n"`, a string, not the `{type: 'duplicate'}` object the stream reader's duplicate handling expects. The empty-retry turn likely never completes cleanly client-side. Fix is one line (yield the hash, not the formatted line) — needs a go-ahead since it's app code, not specs. Spec pins the observable wire with a NOTE comment.
-- **"Invalid tool arguments" rescue is dead code.** `Reply#run_tool_call` parses arguments *before* `execute_tool`, whose `rescue JSON::ParserError` was written to answer unparseable arguments — instead a malformed tool_call arguments string kills the loop (transport turns it into an error event). Fix: move the parse inside the rescue's reach. Same protocol — flagged, not fixed; spec pins current behavior with a comment.
+- **RESOLVED 2026-11-14.** The duplicate retry event rode double-encoded
+  on the wire (`duplicate_stream` yielded pre-formatted SSE lines that
+  `reply_enumerator` re-wrapped with `to_json`). Fixed: the hash rides
+  raw and the enumerator does the one wrapping.
+- **RESOLVED 2026-11-14.** The "Invalid tool arguments" rescue was dead
+  code — the JSON parse happened in `run_tool_call` before
+  `execute_tool`'s rescue. Fixed: the rescue now reaches the parse in
+  `run_tool_call`, answering the miss as a tool result; the now-dead
+  arm left `execute_tool`.
