@@ -538,7 +538,7 @@ export default class extends Controller {
     wrap.insertAdjacentHTML("beforeend", this.turnHtml("assistant", ""))
     const articles = wrap.querySelectorAll("article")
     const answer = articles[articles.length - 1]
-    this.contentEl = answer.querySelector("div")
+    this.contentEl = answer.querySelector(".c-answer")
 
     await this.stream(content, interrupted, answer, { retry: this.conversationUrl != null, mode, images })
   }
@@ -582,7 +582,7 @@ export default class extends Controller {
     wrap.insertAdjacentHTML("beforeend", this.turnHtml("assistant", ""))
     const articles = wrap.querySelectorAll("article")
     const answer = articles[articles.length - 1]
-    this.contentEl = answer.querySelector("div")
+    this.contentEl = answer.querySelector(".c-answer")
 
     await this.stream(content, null, answer, { retry: true, mode: null, images: [] })
   }
@@ -623,7 +623,7 @@ export default class extends Controller {
     const answer = shell.querySelector(".c-a-wrap article")
     // Streamed text renders in final color from the start — no
     // provisional faint pass.
-    this.contentEl = answer.querySelector("div")
+    this.contentEl = answer.querySelector(".c-answer")
     return answer
   }
 
@@ -665,12 +665,12 @@ export default class extends Controller {
     // name" inside the observer and silently never binds.
     this.statusEl.dataset.action = "click->stream-reader#toggleTurnLog"
     this.statusEl.innerHTML =
-      '<span class="live-dot inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-soviet"></span>' +
+      '<span class="live-dot inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-red-deep"></span>' +
       '<span class="turn-status-text grow"></span>'
     this.statusClock = this.statusEl.querySelector(".turn-status-text")
-    // Anchored below the content div: text grows above it, tool rounds
-    // already create each new content div before it, so the status stays
-    // at the answer's growing edge without re-insertion.
+    // Anchored below the content div: text grows above it, and tool
+    // rounds re-anchor it after each new content div, so the status
+    // stays at the answer's growing edge.
     this.contentEl.after(this.statusEl)
     this.renderTurnStatus()
     this.turnTimer = setInterval(() => this.renderTurnStatus(), 1000)
@@ -768,7 +768,7 @@ export default class extends Controller {
     }
     return `<article>
       <p class="c-turn-label"><span class="c-who-mark">▸</span>Comrade</p>
-      <div class="c-answer whitespace-pre-wrap">${content}</div>
+      <div class="c-answer-block"><div class="c-answer whitespace-pre-wrap">${content}</div></div>
     </article>`
   }
 
@@ -867,18 +867,29 @@ export default class extends Controller {
       this.renderTurnStatus()
       // Chips collect into one group div (matching the server render):
       // the group carries the outer spacing, chips are tight inside it.
+      // The group stays an article child ahead of the answer block — the
+      // block already carries the gutter padding, and the server twin
+      // renders chips before the block too. Rounds of text accumulate
+      // INSIDE the block (one div per round, the block never duplicated),
+      // so answerBlock() can place the action line and log under the
+      // final text and the block stays the single grid item.
       let group = answer.querySelector(".c-chip-group")
+      const block = answer.querySelector(".c-answer-block")
       if (!group) {
         group = document.createElement("div")
         group.className = "c-chip-group"
-        this.contentEl.after(group)
+        block.before(group)
       }
       const chip = document.createElement("template")
       chip.innerHTML = this.toolChip(event).trim()
       group.append(chip.content.firstChild)
       this.contentEl = document.createElement("div")
       this.contentEl.className = "c-answer whitespace-pre-wrap"
-      group.after(this.contentEl)
+      block.append(this.contentEl)
+      // The foreman re-anchors to the new round's div: appending the div
+      // after the status would strand it mid-block, and the status must
+      // stay at the answer's growing edge.
+      if (this.statusEl) this.contentEl.after(this.statusEl)
     } else if (event.type === "images") {
       // An image_search round's found pictures: a thumbnail strip after
       // the chip group, ahead of the answer text (the reload twin reads
@@ -1006,9 +1017,9 @@ export default class extends Controller {
     this.statusEl = null
     this.logEl = null
     if (!citations.length) {
-      answer.insertAdjacentHTML("beforeend", this.ownKnowledgeHtml)
+      this.answerBlock(answer).insertAdjacentHTML("beforeend", this.ownKnowledgeHtml)
     } else {
-      answer.insertAdjacentHTML("beforeend", this.breakDownHtml)
+      this.answerBlock(answer).insertAdjacentHTML("beforeend", this.breakDownHtml)
     }
     this.appendTurnLogPre(answer)
     this.pendingCitations = null
@@ -1028,7 +1039,15 @@ export default class extends Controller {
     if (!note) {
       note = document.createElement("div")
       note.className = "c-note"
-      shell.append(note)
+      // Inserted right after the answer block: the turn grid's
+      // auto-placement seats a column-2 item beside the row the cursor
+      // is on, so DOM position here IS the note's alignment — keyed to
+      // the passage it annotates, past label and tool chips. The block
+      // (text + action line) is one grid item, so the row may grow to
+      // the card without detaching the action line from the text. Twin
+      // of the note's slot in _message.html.erb (after the block).
+      const block = answer.querySelector(".c-answer-block")
+      ;(block || answer).after(note)
     }
     const lines = sources.map((source) =>
       `<span class="c-note-line"><em>${source.n}</em> · <a href="${escape(source.url)}" target="_blank" rel="noopener">${escape(source.title || source.url)}</a> <a href="#" data-title="${escape(source.title || "")}" data-url="${escape(source.url)}" data-action="stream-reader#goDeeper" class="go-deeper">go deeper</a></span>`)
@@ -1130,7 +1149,14 @@ export default class extends Controller {
     const pre = document.createElement("pre")
     pre.className = "c-turn-log hidden"
     pre.textContent = stats.log.join("\n")
-    answer.insertAdjacentElement("beforeend", pre)
+    this.answerBlock(answer).append(pre)
+  }
+
+  // The answer block: text plus action line as one grid item, so the
+  // note card sharing the row can never detach the action line from the
+  // text it belongs to. Twin of .c-answer-block in _message.html.erb.
+  answerBlock(answer) {
+    return answer.querySelector(".c-answer-block") || answer
   }
 
   get ownKnowledgeHtml() {

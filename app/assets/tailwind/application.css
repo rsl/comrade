@@ -15,9 +15,8 @@
   --color-newsprint: #f1e9d4;
   --color-newsprint-dim: #d6c9a8;
   --color-ink: #241f15;
-  --color-soviet: #e8432a;
-  --color-red-text: #f0603f;
   --color-red-deep: #b53422;
+  --color-red-text: #f0603f;
   --color-gold: #d9a441;
   --color-kiosk: #a89a7d;
   --color-lightline: #8a7c5e;
@@ -47,11 +46,11 @@
   /* ── Masthead ─────────────────────────────────────────────── */
 
   .c-mast-band {
-    @apply flex flex-none items-baseline justify-between bg-soviet px-8 pb-4 pt-[1.125rem];
+    @apply flex flex-none items-baseline justify-between bg-red-deep px-8 pb-4 pt-[1.125rem];
   }
 
   .c-poster {
-    @apply flex items-center gap-[0.7rem] font-poster font-semibold uppercase leading-none text-ink;
+    @apply flex items-center gap-[0.7rem] font-poster font-semibold uppercase leading-none text-white;
     font-size: 2.0625rem;
     letter-spacing: 0.04em;
   }
@@ -62,7 +61,7 @@
   }
 
   .c-edition-band {
-    @apply min-w-0 truncate font-mono uppercase text-ink;
+    @apply min-w-0 truncate font-mono uppercase text-white;
     font-size: 0.6rem;
     letter-spacing: 0.14em;
   }
@@ -151,13 +150,14 @@
     left: 2rem;
     width: 2px;
     z-index: 0;
-    background: var(--color-soviet);
+    background: var(--color-red-deep);
     opacity: 0.55;
   }
 
   .c-scroll {
     @apply relative z-10 col-span-2 flex min-h-0 flex-col overflow-y-auto;
     grid-row: 1;
+    padding-bottom: 1.5rem;
   }
 
   /* The two-column content grid inside the scroller: transcript cells
@@ -193,6 +193,7 @@
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) 260px;
+    padding-bottom: 1.125rem;
   }
 
   .c-q {
@@ -202,8 +203,63 @@
   }
 
   .c-a-wrap {
+    /* display: contents promotes the answer article's children to direct
+        items of the turn grid — the only way the margin note (column 2)
+        can share a row with the answer text itself, keying the note to
+        the passage it annotates past label and tool chips. The streaming
+        client interleaves chips and text rounds; auto-placement stacks
+        column 1 in DOM order, so any interleaving lays out cleanly and
+        the note (inserted after the last answer) lands beside it. */
+    display: contents;
+  }
+
+  .c-a-wrap article {
+    display: contents;
+  }
+
+  /* The answer side's children: column 1, carrying the gutter padding
+      the old a-wrap box used to provide. Descendant selectors, not
+      child: display: contents changes the box tree, never the DOM tree,
+      so these are .c-a-wrap's DOM descendants while laying out as
+      .c-turn's grid items. The answer block (text + action line) is one
+      item on purpose: the note card shares its row, and the row may grow
+      to the taller of the two — the action line must stay glued under
+      the text, never pushed below the card. */
+  .c-a-wrap .c-turn-label,
+  .c-a-wrap .c-chip-group,
+  .c-a-wrap .c-answer-block,
+  .c-a-wrap .image-strip {
     grid-column: 1;
-    padding: 0 1.75rem 1.125rem 4rem;
+    padding-left: 4rem;
+    padding-right: 1.75rem;
+  }
+
+  /* Stale-JS insurance for the foreman's status line: the old client
+      builds .turn-status as an article child (the new one nests it inside
+      the answer block, where the block's padding already applies). An
+      unassigned grid item auto-places into the next free cell — column 2 —
+      and the foreman must never set up shop in the sources well. The
+      direct-article-child shape only exists in the old DOM, so the extra
+      padding can't double-indent the new one. Same shape for the answer
+      text itself: the old client's .c-answer is an article child and
+      lost its gutter padding to the block; without this rule a stale
+      stream renders edge-to-edge. The stats line and turn log are
+      pinned for the same reason: the old client's completion inserts
+      both as article children, and an unpinned grid item auto-places
+      into column 2 — the sources well. */
+  .c-a-wrap > article > .turn-status,
+  .c-a-wrap > article > .c-answer,
+  .c-a-wrap > article > .c-stats-line,
+  .c-a-wrap > article > .c-turn-log {
+    grid-column: 1;
+    padding-left: 4rem;
+    padding-right: 1.75rem;
+  }
+
+  /* The answer lifts off the question above it — was the a-wrap's top
+      padding before the contents promotion. */
+  .c-a-wrap .c-turn-label {
+    padding-top: 0.375rem;
   }
 
   /* The margin-note card: a printed card lifting off the well — layered
@@ -211,8 +267,14 @@
      (the shadowed-card device). No border. */
   .c-note {
     grid-column: 2;
-    grid-row: 2;
     align-self: start;
+    /* The card's INTERNAL text baseline aligns with the answer's first
+        baseline — tops alone leave the small mono line's baseline 6.37px
+        high (half-leading + ascent differ across the two line boxes),
+        which read as the card riding low. The offset is the card's top
+        padding + the number's line box + its margin, minus the measured
+        baseline delta. The number rides in the band above. */
+    margin-top: -1.35rem;
     max-height: 100%;
     overflow: hidden;
     padding: 0.5rem 1.125rem 2.625rem 1rem;
@@ -244,6 +306,9 @@
 
   .c-note-line a {
     color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
   }
 
   .c-note-line a:hover {
@@ -283,7 +348,7 @@
     top: calc(1.4453125rem - 6px);
     width: 12px;
     height: 12px;
-    background: var(--color-soviet);
+    background: var(--color-red-deep);
   }
 
   .c-node-live {
@@ -327,6 +392,18 @@
     margin-top: 0.5625rem;
   }
 
+  /* Links inside answers get a plain browser underline — the affordance
+     is the point, no chroma. */
+  .c-answer a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+
+  .c-answer a:hover {
+    color: var(--color-newsprint);
+  }
+
   .c-answer code {
     @apply font-mono text-gold;
     font-size: 0.72rem;
@@ -366,12 +443,15 @@
 
   /* ── The composer ─────────────────────────────────────────── */
 
-  /* The composer strip: press-dark with a top Scotch rule, sitting in
-     the transcript column — the sources well runs on beside it. */
+  /* The composer strip: press-dark with a top Scotch rule, a full-width
+      folio closing the desk — sheet and sources well both terminate at
+      its rule, so scrolled content never reads as sinking past it.
+      (Was col 1 only with the well running beside; the two half-edges
+      made well content look like it vanished into the bar. 2026-11-14) */
   .c-composer {
     position: relative;
     z-index: 10;
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 2;
     background-color: var(--color-press-dark);
     background-image: linear-gradient(var(--color-lightline) 0 2px, transparent 2px 4px, rgba(168, 154, 125, 0.55) 4px 5px);
@@ -393,7 +473,7 @@
   .c-cline:focus-within {
     box-shadow:
       inset 0 1px 0 rgba(241, 233, 212, 0.04),
-      inset 0 -2px 0 var(--color-soviet);
+      inset 0 -2px 0 var(--color-red-deep);
   }
 
   .c-attach {
@@ -432,19 +512,15 @@
 
   .c-modebtn.on {
     color: var(--color-newsprint);
-    background: rgba(232, 67, 42, 0.16);
-    box-shadow: inset 0 -2px 0 var(--color-soviet);
+    background: rgba(181, 52, 34, 0.22);
+    box-shadow: inset 0 -2px 0 var(--color-red-deep);
   }
 
   .c-askbtn {
-    @apply flex flex-none cursor-pointer items-center border-none bg-soviet font-poster font-semibold uppercase text-newsprint;
+    @apply flex flex-none cursor-pointer items-center border-none bg-red-deep font-poster font-semibold uppercase text-newsprint;
     font-size: 0.75rem;
     letter-spacing: 0.12em;
     padding: 0 1.25rem;
-  }
-
-  .c-askbtn:hover {
-    background: var(--color-red-deep);
   }
 
   .c-staged-chip {
@@ -473,8 +549,8 @@
   }
 
   .c-idx.on {
-    border-left-color: var(--color-soviet);
-    background: rgba(232, 67, 42, 0.1);
+    border-left-color: var(--color-red-deep);
+    background: rgba(181, 52, 34, 0.14);
   }
 
   .c-idx-num {
@@ -529,17 +605,33 @@
   }
 
   .c-rail-links {
-    @apply mt-2 flex gap-[0.6875rem];
+    @apply mt-2 flex items-baseline justify-between;
   }
 
   .c-rail-link {
     @apply font-mono uppercase text-kiosk no-underline;
-    font-size: 0.53rem;
-    letter-spacing: 0.08em;
+    font-size: 0.5625rem;
+    letter-spacing: 0.14em;
   }
 
   .c-rail-link:hover {
     color: var(--color-newsprint);
+  }
+
+  /* The rail's actionable links (Edit, Step Out, Party Line): same voice
+      as the rail labels, distinguished as tappable by the gold accent and
+      a light dotted underline — red read as alarm, not affordance. */
+  .c-rail-link-hot {
+    @apply text-gold;
+    text-decoration: underline dotted;
+    text-decoration-color: rgba(217, 164, 65, 0.55);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+
+  .c-rail-link-hot:hover {
+    color: var(--color-newsprint);
+    text-decoration-color: currentColor;
   }
 
   /* ── Shared twins carried over ────────────────────────────── */

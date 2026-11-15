@@ -94,7 +94,7 @@
               falls back to a redirect (and there is no minus for it at all). %>
           <div class="mb-2 flex items-baseline justify-between">
             <span class="c-rail-label mb-0">Recent</span>
-            <button type="button" data-sidebar-edit-target="toggle" data-action="sidebar-edit#toggle" class="c-rail-link cursor-pointer">Edit</button>
+            <button type="button" data-sidebar-edit-target="toggle" data-action="sidebar-edit#toggle" class="c-rail-link c-rail-link-hot cursor-pointer">Edit</button>
           </div>
           <nav class="-mx-[0.8125rem] min-h-0 flex-1 overflow-y-auto" aria-label="Recent conversations">
             <% Conversation.live.for_enlistee(current_enlistee).order(id: :desc).limit(20).each_with_index do |conversation, index| %>

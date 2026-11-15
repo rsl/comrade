@@ -21,7 +21,7 @@ export default class extends Controller {
     const banner = document.createElement('div')
     banner.className = [
       'fixed left-0 right-0 top-0 z-50 flex items-center justify-between gap-2',
-      'bg-soviet px-4 py-2 font-serif text-sm text-newsprint',
+      'bg-red-deep px-4 py-2 font-serif text-sm text-newsprint',
     ].join(' ')
     const text = document.createElement('span')
     text.textContent = `now ${ current } (was ${ previous }) — not you? Step out in the rail`

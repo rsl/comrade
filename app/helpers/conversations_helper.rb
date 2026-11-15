@@ -95,9 +95,13 @@ module ConversationsHelper
     line.presence || conversation.title.presence || '(Untitled)'
   end
 
-  def message_turn(message, tool_notes:, double_check:, break_down:, turn_log: false)
-    render 'message', message:, tool_notes:, double_check:, break_down:, turn_log:
+  # rubocop:disable Metrics/ParameterLists — the signature mirrors the
+  # partial's locals one-to-one; bundling them would hide the contract
+  # this delegator exists to expose.
+  def message_turn(message, tool_notes:, double_check:, break_down:, turn_log: false, note: nil)
+    render 'message', message:, tool_notes:, double_check:, break_down:, turn_log:, note:
   end
+  # rubocop:enable Metrics/ParameterLists
 
   # The id of the conversation's most recent answer with content — the
   # only turn whose "break it down" link has a target ("break that down"

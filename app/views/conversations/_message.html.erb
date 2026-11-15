@@ -13,6 +13,11 @@
       <p class="c-turn-label"><span class="c-who-mark">▸</span>Comrade</p>
       <%# Assistant content is markdown-rendered HTML: no pre-wrap, the renderer's own block tags carry the spacing. %>
       <div class="c-answer"><%= message.content %></div>
+      <%# The exchange's note rides here too: grouped_exchanges numbers
+          every answer, and the client's fillNote counts .c-note cards —
+          dropping the card here drifts the numbering between the live
+          render and a reload. %>
+      <%= note %>
     </article>
   <% end %>
 <% elsif message.role == 'user' %>
@@ -42,26 +47,34 @@
         <%= image_strip(tool) %>
       <% end %>
     <% end %>
-    <%# Assistant content is markdown-rendered HTML: no pre-wrap, the renderer's own block tags carry the spacing. Inline [n] markers are consumed — their sources print in the turn's note card. %>
-    <div class="c-answer"><%= cited_paragraphs(message) %></div>
-    <%# The foreman's log rides the action line on the latest stats answer:
-        the total time toggles the log, and the log sits collapsed under
-        the line. The dot marks every completed turn, gold; the clickable
-        total is the latest answer's log affordance. The reload twin of
-        what the stream reader swaps in at completion. %>
-    <%# The line under the answer: where it came from, and the actions.
-        Memory answers name their knowledge and carry break-it-down; the
-        latest answer alone carries the actions. Search answers name their
-        sources and carry check-sources beside break-it-down — the note
-        card holds the sources themselves.
-        Byte-identical with the stream reader's client render. %>
-    <% if message.citations.blank? %>
-      <div class="c-stats-line"><%= standing_dot %>from model knowledge<%= stats_segment(message, clickable: turn_log) %><% if break_down %><span class="break-down-offer"> · <%= link_to 'break it down', '#', data: { action: 'stream-reader#breakDown' }, class: 'break-down' %></span><% end %><% if current_enlistee&.offer_keep_simple? %><span class="keep-simple-offer"> · Simpler by default? <%= link_to 'Yes', calibration_path, data: { turbo_method: :post } %> <%= link_to 'No thanks', calibration_path, data: { turbo_method: :delete } %></span><% end %></div>
-    <% elsif break_down %>
-      <div class="c-stats-line"><%= standing_dot %>from sources<%= stats_segment(message, clickable: turn_log) %><% if double_check %><span class="double-check-offer"> · <%= link_to 'check sources', '#', data: { action: 'stream-reader#doubleCheck' }, class: 'double-check' %></span><% end %><span class="break-down-offer"> · <%= link_to 'break it down', '#', data: { action: 'stream-reader#breakDown' }, class: 'break-down' %></span><% if current_enlistee&.offer_keep_simple? %><span class="keep-simple-offer"> · Simpler by default? <%= link_to 'Yes', calibration_path, data: { turbo_method: :post } %> <%= link_to 'No thanks', calibration_path, data: { turbo_method: :delete } %></span><% end %></div>
-    <% end %>
-    <% if turn_log %>
-      <%= turn_log_pre(message) %>
-    <% end %>
+    <%# Assistant content is markdown-rendered HTML: no pre-wrap, the renderer's own block tags carry the spacing. Inline [n] markers are consumed — their sources print in the turn's note card. The block is one grid item: the note card shares its row, and the action line must stay glued under the text when the card is the taller of the two. %>
+    <div class="c-answer-block">
+      <div class="c-answer"><%= cited_paragraphs(message) %></div>
+      <%# The foreman's log rides the action line on the latest stats answer:
+          the total time toggles the log, and the log sits collapsed under
+          the line. The dot marks every completed turn, gold; the clickable
+          total is the latest answer's log affordance. The reload twin of
+          what the stream reader swaps in at completion. %>
+      <%# The line under the answer: where it came from, and the actions.
+          Memory answers name their knowledge and carry break-it-down; the
+          latest answer alone carries the actions. Search answers name their
+          sources and carry check-sources beside break-it-down — the note
+          card holds the sources themselves.
+          Byte-identical with the stream reader's client render. %>
+      <% if message.citations.blank? %>
+        <div class="c-stats-line"><%= standing_dot %>from model knowledge<%= stats_segment(message, clickable: turn_log) %><% if break_down %><span class="break-down-offer"> · <%= link_to 'break it down', '#', data: { action: 'stream-reader#breakDown' }, class: 'break-down' %></span><% end %><% if current_enlistee&.offer_keep_simple? %><span class="keep-simple-offer"> · Simpler by default? <%= link_to 'Yes', calibration_path, data: { turbo_method: :post } %> <%= link_to 'No thanks', calibration_path, data: { turbo_method: :delete } %></span><% end %></div>
+      <% elsif break_down %>
+        <div class="c-stats-line"><%= standing_dot %>from sources<%= stats_segment(message, clickable: turn_log) %><% if double_check %><span class="double-check-offer"> · <%= link_to 'check sources', '#', data: { action: 'stream-reader#doubleCheck' }, class: 'double-check' %></span><% end %><span class="break-down-offer"> · <%= link_to 'break it down', '#', data: { action: 'stream-reader#breakDown' }, class: 'break-down' %></span><% if current_enlistee&.offer_keep_simple? %><span class="keep-simple-offer"> · Simpler by default? <%= link_to 'Yes', calibration_path, data: { turbo_method: :post } %> <%= link_to 'No thanks', calibration_path, data: { turbo_method: :delete } %></span><% end %></div>
+      <% end %>
+      <% if turn_log %>
+        <%= turn_log_pre(message) %>
+      <% end %>
+    </div>
+    <%# The exchange's margin note rides here — after the answer block, so
+        the turn grid's auto-placement seats it in column 2 beside the
+        block's row (the note is a direct grid item via the
+        contents-promoted article). Byte-position twin of the stream
+        reader's fillNote insertion. %>
+    <%= note %>
   </article>
 <% end %>

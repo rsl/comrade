@@ -15,9 +15,9 @@
     <div class="c-chip-row">
       <%= tag.span safe_join([tag.span('●', class: 'c-chip-dot'), ' ', identity_chip]),
             class: 'c-chip-name', 'aria-label': identity_chip %>
-      <%= link_to 'Step out', enlistment_path, title: 'Back to the commune',
+      <%= link_to 'Step Out', enlistment_path, title: 'Back to the commune',
             data: { turbo_method: :delete },
-            class: 'c-rail-link shrink-0' %>
+            class: 'c-rail-link c-rail-link-hot shrink-0' %>
     </div>
     <%= render 'layouts/party_line' %>
   <% else %>
