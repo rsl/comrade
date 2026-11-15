@@ -495,7 +495,7 @@ export default class extends Controller {
     // claims focus — this swap replaced the composer's DOM, so the focus
     // this send held dies here otherwise.
     if (completed && this.freshValue) {
-      Turbo.visit(this.conversationUrl)
+      Turbo.visit(this.conversationUrl, { frame: "main", action: "advance" })
     }
   }
 
@@ -1148,8 +1148,10 @@ export default class extends Controller {
 
   get ownKnowledgeHtml() {
     // Must stay byte-identical with _message.html.erb's memory footer:
-    // the post-first-reply Turbo.visit swaps one for the other.
-    let html = '<div class="c-stats-line">' + this.standingDot + 'from model knowledge' + this.statsSegment() + '<span class="break-down-offer"> · <a href="#" data-action="stream-reader#breakDown" class="break-down">break it down</a></span>'
+    // the post-first-reply Turbo.visit swaps one for the other. Doubt
+    // gets the same affordance a search answer has: check sources runs
+    // the canned double-check steer against the open web.
+    let html = '<div class="c-stats-line">' + this.standingDot + 'from model knowledge' + this.statsSegment() + '<span class="double-check-offer"> · <a href="#" data-action="stream-reader#doubleCheck" class="double-check">check sources</a></span><span class="break-down-offer"> · <a href="#" data-action="stream-reader#breakDown" class="break-down">break it down</a></span>'
     if (this.keepSimpleValue) html += this.keepSimpleHtml
     return html + '</div>'
   }
