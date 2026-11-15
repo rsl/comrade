@@ -5,11 +5,7 @@ summary: Deferred asks and permission boundaries from the Ledger slice-1 build s
 
 # Deferred asks — Ledger slice 1 (2026-11-14)
 
-- **iPad autofocus hunt.** The real landing on iPad Firefox will not
-  autofocus (bare pages and a faithful replica do); the hunt is
-  mid-flight with the differential isolated to the real landing's body.
-  Full state, ruled-out theories, and the next diagnostic live in
-  `handoff-rsl-image-attachments.md` (2026-11-14 session).
+- **iPad autofocus hunt.** The real landing on iPad Firefox will not autofocus (bare pages and a faithful replica do); the hunt is mid-flight with the differential isolated to the real landing's body. Full state, ruled-out theories, and the next diagnostic live in `handoff-rsl-image-attachments.md` (2026-11-14 session).
 
 - **Turn-label timestamps.** The frame shows "You · 14:02" on turn labels; timestamps can't be twin-safe (client stamps at send, server stamps row created_at — the post-first-reply swap would shift them). Options: (a) keep them out (taken — conservative, preserves the byte-twin law), (b) accept visible drift and add them. Taken: (a). If you want them, slice 2 or a review pass can add server-authoritative times that the client reads back from the wire.
 - **Orphaned sidebar files.** `rm` is permission-denied in this agent: `app/javascript/controllers/sidebar_resize_controller.js` and `app/assets/javascripts/sidebar_width_boot.js` are dead (unreferenced — the divider, its boot include, and the drag-resize controller wiring are gone from the layout) but still on disk. Delete them at review.
@@ -20,12 +16,5 @@ summary: Deferred asks and permission boundaries from the Ledger slice-1 build s
 
 # Spec-session findings (2026-11-14, rsl-image-attachments)
 
-- **RESOLVED 2026-11-14.** The duplicate retry event rode double-encoded
-  on the wire (`duplicate_stream` yielded pre-formatted SSE lines that
-  `reply_enumerator` re-wrapped with `to_json`). Fixed: the hash rides
-  raw and the enumerator does the one wrapping.
-- **RESOLVED 2026-11-14.** The "Invalid tool arguments" rescue was dead
-  code — the JSON parse happened in `run_tool_call` before
-  `execute_tool`'s rescue. Fixed: the rescue now reaches the parse in
-  `run_tool_call`, answering the miss as a tool result; the now-dead
-  arm left `execute_tool`.
+- **RESOLVED 2026-11-14.** The duplicate retry event rode double-encoded on the wire (`duplicate_stream` yielded pre-formatted SSE lines that `reply_enumerator` re-wrapped with `to_json`). Fixed: the hash rides raw and the enumerator does the one wrapping.
+- **RESOLVED 2026-11-14.** The "Invalid tool arguments" rescue was dead code — the JSON parse happened in `run_tool_call` before `execute_tool`'s rescue. Fixed: the rescue now reaches the parse in `run_tool_call`, answering the miss as a tool result; the now-dead arm left `execute_tool`.
