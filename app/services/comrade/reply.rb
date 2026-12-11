@@ -111,7 +111,7 @@ module Comrade
 
     def self.call(conversation:, content:, images: [], interrupted: nil, mode: nil)
       refs = images.map { |image| ImageStore.store(image) } if images.present?
-      reply = new(conversation: conversation, content: content, mode: mode)
+      reply = new(conversation: conversation, content: content, mode: mode, images: images)
       persist_lead_in(reply, conversation, interrupted)
       reply.append_message(role: 'user', content: content, images: refs.presence)
       reply.enumerator
@@ -135,10 +135,11 @@ module Comrade
       conversation.resurrect if conversation.archived?
     end
 
-    def initialize(conversation:, content:, mode: nil)
+    def initialize(conversation:, content:, mode: nil, images: [])
       @conversation = conversation
       @content = content
       @mode = mode
+      @images = images
       # The stream sink is attached when the enumerator starts.
       @yielder = nil
     end
@@ -681,7 +682,7 @@ module Comrade
     # per reply, not per process.
 
     def turn_lane
-      @turn_lane ||= TurnLane.build(@content)
+      @turn_lane ||= TurnLane.build(@content, images: @images)
     end
   end
 end
