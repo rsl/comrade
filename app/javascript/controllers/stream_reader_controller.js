@@ -1186,7 +1186,7 @@ export default class extends Controller {
     // the post-first-reply Turbo.visit swaps one for the other. Doubt
     // gets the same affordance a search answer has: check sources runs
     // the canned double-check steer against the open web.
-    let html = '<div class="c-stats-line">' + this.standingDot + 'from model knowledge' + this.statsSegment() + '<span class="double-check-offer"> · <a href="#" data-action="stream-reader#doubleCheck" class="double-check">check sources</a></span><span class="break-down-offer"> · <a href="#" data-action="stream-reader#breakDown" class="break-down">break it down</a></span>'
+    let html = '<div class="c-stats-line">' + this.standingDot + 'from model knowledge' + this.statsSegment() + '<span class="double-check-offer"> · <button type="button" data-action="stream-reader#doubleCheck" class="double-check cursor-pointer underline">check sources</button></span><span class="break-down-offer"> · <button type="button" data-action="stream-reader#breakDown" class="break-down cursor-pointer underline">break it down</button></span>'
     if (this.keepSimpleValue) html += this.keepSimpleHtml
     return html + '</div>'
   }
@@ -1195,7 +1195,7 @@ export default class extends Controller {
   // sources, the line names them (from sources) and carries the actions.
   // Byte-identical with _message.html.erb's sources branch.
   get breakDownHtml() {
-    let html = '<div class="c-stats-line">' + this.standingDot + 'from sources' + this.statsSegment() + '<span class="double-check-offer"> · <a href="#" data-action="stream-reader#doubleCheck" class="double-check">check sources</a></span><span class="break-down-offer"> · <a href="#" data-action="stream-reader#breakDown" class="break-down">break it down</a></span>'
+    let html = '<div class="c-stats-line">' + this.standingDot + 'from sources' + this.statsSegment() + '<span class="double-check-offer"> · <button type="button" data-action="stream-reader#doubleCheck" class="double-check cursor-pointer underline">check sources</button></span><span class="break-down-offer"> · <button type="button" data-action="stream-reader#breakDown" class="break-down cursor-pointer underline">break it down</button></span>'
     if (this.keepSimpleValue) html += this.keepSimpleHtml
     return html + '</div>'
   }

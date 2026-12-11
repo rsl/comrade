@@ -43,7 +43,7 @@
               <%= form.button 'Enlist', class: 'min-w-[4.5rem] cursor-pointer bg-red-deep px-4 py-3 font-poster uppercase tracking-widest leading-snug text-newsprint' %>
             <% end %>
             <p class="mt-3 font-mono text-[0.594rem] tracking-wide text-kiosk">or
-              <%= link_to 'Stay in the commune', '#',
+              <%= button_tag 'Stay in the commune', type: 'button',
                     data: { action: 'stream-reader#stayInCommune' },
                     class: 'cursor-pointer underline hover:text-newsprint' %>
             </p>
@@ -135,7 +135,7 @@
   </div>
   <%# Drop anywhere on the conversation: the overlay is fixed to the
       shell (the document never scrolls), so it adds nothing to the
-      layout — the inset-shell law in docs/design.md holds. %>
+      layout — the inset-shell law in .agent-notes/design/ledger.md holds. %>
   <div data-stream-reader-target="dropOverlay" class="fixed inset-0 z-30 hidden items-center justify-center border-2 border-dashed border-gold bg-press-dark/80" data-action="dragleave->stream-reader#hideDropOverlay drop->stream-reader#hideDropOverlay">
     <p class="font-mono text-sm tracking-wide text-gold">drop images to attach</p>
   </div>
