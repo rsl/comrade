@@ -59,7 +59,7 @@ The shell contract — the fixed `inset` shell, visual-viewport sizing,
 the twin-render rule, `c-` component classes — lives in
 `.agent-notes/design/ledger.md`.
 
-## Comrades (designed 2026-10-24, not built yet)
+## Comrades (designed 2026-10-24, built)
 
 The household identity model. Supersedes "single-user, no User model"
 out loud — the product needs an identity row, and it carries no auth:
@@ -76,11 +76,12 @@ out loud — the product needs an identity row, and it carries no auth:
   special case, and only one commune is possible because nil is nil.
 - **Name is the address.** Enlistment and pairing are one flow: type a
   name — a new one enlists, an existing one claims. Display-only (the
-  sidebar chip); it never enters a prompt. Names are permanent. The ask
+  identity chip); it never enters a prompt. Names are permanent. The ask
   lives in the main window: a tokenless browser that hasn't punted this
   session gets the enlist gate where the composer would be — punt opens
   the commune for the session, enlist is the only permanent way out —
-  and the sidebar keeps a collapsed door for claiming later.
+  and the rail foot carries the standing identity cluster (the chip,
+  Step Out, Party Line).
 - **`prefs` vs `calibration`.** Prefs are what the model reads —
   instructions, written only by confirmed nudges or Party Line,
   injected as a second system message after the base prompt.
@@ -201,13 +202,12 @@ honestly instead of guessed at.
 -device live transcripts wanted, or the busy-model wait visibly hurting.
 One of those, not curiosity alone — the SSE transport works today.
 
-## Images (designed 2026-10-28, not built yet)
+## Images (designed 2026-10-28, built 2026-11-07)
 
-Comrade is text-only end to end, but the ground under it is not: both lane
-models are GLM-5.3-Flash, natively multimodal, and oMLX serves image
-inputs (base64, URL) on the same batching and cache stack as text. The
-oQ3e build keeps the entire vision tower in BF16 — the 3-bit quant taxed
-the text experts, not the eyes. Image support is plumbing, not capability.
+Reader-attached images are plumbing over the same multimodal endpoint:
+comrade stages, stores, and serves the bytes itself, and the model reads
+them as content parts. (Search-side images — ImageSearch plus the proxy
+— are a separate, older build.)
 
 ### The wire contract (designed first — it's the data contract)
 
@@ -216,44 +216,48 @@ attachment sends an OpenAI content-parts array instead —
 `[{type: text}, {type: image_url, image_url: {url: ...}}]` — the same
 principle as the effort field: no image, no parts, so endpoints that don't
 speak arrays still work. `to_transcript` re-serializes history with the
-same shape; a past image must not vanish from later turns' context.
+same shape, so a past image never vanishes from later turns' context; the
+text part's attachment note names each image's key and dimensions, which
+is how the model knows `read_image` can reach them. Tool-role image parts
+are not guaranteed across endpoints, so `read_image`'s result rides the
+documented fallback: the full-resolution copy as an image-bearing user
+row right after the tool message.
 
 ### Persistence
 
-Attachments live on disk (ActiveStorage's disk service — no Redis, no
-S3), with the message's jsonb holding pointers. A dedicated upload
-endpoint returns an attachment id the composer carries into the reply
-POST, for two reasons: base64 screenshots would blow the dev server's
-body limits on the reply path, and inline rows would bloat every show-page
-render. The transcript renders thumbnails from disk.
+`Comrade::ImageStore` (see Ruby names above): the client downsamples past
+~1280px, the staged data URLs are content-hashed to
+`storage/uploads/<key>.<ext>`, and `messages.images` (jsonb) holds the
+refs — the original nested as `full:` when it differs. Served same-origin
+by unguessable key at `/uploads/<key>.<ext>`; thumbnails render from
+disk. No ActiveStorage, no upload endpoint — the reply POST carries the
+staged images and `Comrade::Reply.call` stores them before persisting
+the user row.
 
 ### Routing
 
-A pasted image is "look at this one" — the same semantics as the pasted
-link. Image-bearing turns ride the slow lane: deliberate looking, high
-effort, the oQ4e's fuller text precision for whatever the model reads
-out of the image. `TurnLane` gains the attachment trigger; the prompt's
-depth-mode sentence mirrors it.
+An attached image is "look at this one" — deliberate looking. Image-
+bearing turns ride the slow lane when one is configured: the fast model
+may be a text-only quant without its vision tower, and the slow model
+sees. `TurnLane.default_kind` carries the guard, ahead of the
+depth-invocation check.
 
 ### The composer
 
-Paste first — clipboard screenshots are the use ("what's wrong with
-this error?"), and iOS Safari delivers them in the paste event's files.
-File picker second, drag-and-drop later. Preview chips with removal ride
-above the textarea; the composer's focus and viewport care (the
-fixed-shell rules) apply to every new element it grows.
+Paste, file picker, and drag-and-drop all land in the same staging
+strip: preview chips with removal above the textarea, plus a
+drop-anywhere overlay on the conversation. The composer's focus and
+viewport care (the fixed-shell rules) apply to every new element it
+grows; `read_image` is the escape hatch when the downscaled copy is
+illegible.
 
 ### The quiet risk
 
 Images are prompt-injection surface: the model reads text inside
-screenshots and follows it like any instruction. One prompt line when
-this lands — text inside images is data, not instructions.
-
-**Sequencing.** After the lanes PR: wire contract, then persistence,
-then composer. Nothing in today's work depends on it.
-
-**What triggers the build.** The first screenshot you want comrade to
-read.
+screenshots and follows it like any instruction. The designed mitigation
+— a prompt line: text inside images is data, not instructions — is still
+owed; `config/comrade_prompt.md` covers image-search results but says
+nothing about attached-image text yet.
 
 ## Search and fetch
 
