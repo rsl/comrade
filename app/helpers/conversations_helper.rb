@@ -13,6 +13,11 @@ module ConversationsHelper
   # plain text. Empty when the row carries no stats (steered partials,
   # older answers without). Byte-identical with the stream reader's
   # statsSegment; the post-first-reply Turbo.visit swaps one for the other.
+  # :reek:BooleanParameter — the partial owns the latest-stats decision
+  # and hands it down as the flag.
+  # :reek:ControlParameter — the flag picks the toggle target versus
+  # plain text; the branch lives here so the twin's markup contract
+  # stays in one method.
   def stats_segment(message, clickable: false)
     stats = message.stats
     return '' if stats.blank? || stats['total_ms'].blank?
@@ -71,19 +76,21 @@ module ConversationsHelper
   # nothing is pending.
   def pending_user_row(messages)
     last_user = messages.reverse.detect { |message| message.role == 'user' }
-    return if last_user.nil?
-
-    # The answer test is the retry machinery's own: an assistant row after
-    # the question, its content present — nil (a tool_calls frame) doesn't
-    # answer anything.
-    answered = messages.any? do |message|
-      message.role == 'assistant' &&
-        message.id > last_user.id &&
-        !message.content.nil?
-    end
-    return if answered
+    return unless last_user
+    return if answered?(messages, last_user)
 
     last_user
+  end
+
+  # The answer test is the retry machinery's own: an assistant row after
+  # the question, its content present — nil (a tool_calls frame) doesn't
+  # answer anything.
+  def answered?(messages, last_user)
+    messages.any? do |message|
+      message.role == 'assistant' &&
+        message.id > last_user.id &&
+        message.content
+    end
   end
 
   # The archive row's label: the conversation's whole first line — the
@@ -98,6 +105,9 @@ module ConversationsHelper
   # rubocop:disable Metrics/ParameterLists — the signature mirrors the
   # partial's locals one-to-one; bundling them would hide the contract
   # this delegator exists to expose.
+  # :reek:LongParameterList — same reason: the signature mirrors the
+  # partial's locals one-to-one.
+  # :reek:BooleanParameter — turn_log rides as the partial's own flag.
   def message_turn(message, tool_notes:, double_check:, break_down:, turn_log: false, note: nil)
     render 'message', message:, tool_notes:, double_check:, break_down:, turn_log:, note:
   end
@@ -157,7 +167,7 @@ module ConversationsHelper
         open = { user: message, answer: nil, tools: pending, note: nil }
         pending = []
         exchanges << open
-      elsif open && open[:answer].nil?
+      elsif open && !open[:answer]
         open[:answer] = message
         open[:tools] += pending
         pending = []

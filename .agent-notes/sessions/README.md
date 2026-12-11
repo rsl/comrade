@@ -6,12 +6,6 @@ handoff skill; `handoff.md` is a legacy leftover, `mv`'d to the branch
 file on first touch). This directory holds dead handoffs plus session
 notes and review guides, named `YYYY-MM-DD-<slug>.md` by birth date.
 
-These docs are **untracked working state** — never committed. The durable
-record lives in `roadmap.md` (decisions, riders) and `docs/` (architecture);
-a handoff only points there. A handoff never needed a commit, and committing
-one puts a bookkeeping commit on whatever branch the close-out runs on —
-main included, where commits are forbidden.
-
 Lifecycle:
 
 1. **Born here.** Session notes and review guides are written in this

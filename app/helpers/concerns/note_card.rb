@@ -61,7 +61,7 @@ module NoteCard
   # Numbered lines last: a line following a number can read as nested
   # under it, so numbers close the card.
   def note_lines(sources)
-    plain, numbered = sources.partition { |source| source['n'].nil? }
+    plain, numbered = sources.partition { |source| source['n'].blank? }
     lines = (plain + numbered).map { |source| note_line(source) }
     lines << tag.span('none — from model knowledge', class: 'c-note-line') if sources.empty?
     lines

@@ -9,6 +9,8 @@ module MessagesHelper
 
   private
 
+  # :reek:TooManyStatements — case branches each count; the shape-walk
+  # is already the minimal form.
   def elide_long_strings(value)
     case value
     when String

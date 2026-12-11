@@ -107,12 +107,18 @@ module Comrade
       raise Rejected, 'attachment is not a data URL' unless mime
 
       bytes = Base64.decode64(payload.to_s)
+      [bytes, allowed_ext(mime, bytes)]
+    end
+
+    # The type, cap, and emptiness checks — the client's three ways to
+    # send a decodable data URL that the store still refuses.
+    private_class_method def self.allowed_ext(mime, bytes)
       ext = TYPES_BY_MIME[mime]
       raise Rejected, "unsupported attachment type: #{ mime }" unless ext
       raise Rejected, 'attachment is empty' if bytes.empty?
       raise Rejected, "attachment is over the #{ MAX_BYTES } byte cap" if bytes.bytesize > MAX_BYTES
 
-      [bytes, ext]
+      ext
     end
 
     private_class_method def self.dimension(value, label)

@@ -1,6 +1,6 @@
 ---
 title: Image attachments for conversations
-status: built 2026-11-07
+status: done
 summary: Settled design for comrades attaching images to a turn for the model to parse — disk + jsonb refs, keep-or-shrink staging, drag/paste/picker entrances, read_image tool as the model's full-res escape hatch.
 ---
 

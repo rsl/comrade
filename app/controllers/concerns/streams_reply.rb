@@ -34,18 +34,21 @@ module StreamsReply
   def stream_reply(conversation)
     count_calibration_signal
     set_stream_headers
+    self.response_body = reply_enumerator(new_reply(conversation))
+  end
+
+  # :reek:ControlParameter — the request picks the entry point; that is
+  # the controller's job.
+  def new_reply(conversation)
     content = params[:content].to_s
     # The reader's search-mode switch: only a known mode survives —
     # anything else is the default turn.
     mode = params[:mode].to_s.in?(%w[images]) ? 'images' : nil
-    # :reek:ControlParameter — the request picks the entry point; that is
-    # the controller's job.
-    reply = if ActiveModel::Type::Boolean.new.cast(params[:retry])
+    if ActiveModel::Type::Boolean.new.cast(params[:retry])
       retry_reply(conversation, content, mode)
     else
       Comrade::Reply.call(**reply_options(conversation, content, mode))
     end
-    self.response_body = reply_enumerator(reply)
   end
 
   # A retry re-sends a turn the client believes failed — but the client

@@ -7,11 +7,11 @@
 # pick a stored-but-unanswered turn back up idempotently.
 class SearchesController < ApplicationController
   def show
-    q = params[:q].to_s.strip
-    return redirect_to root_path if q.blank?
+    query = params[:q].to_s.strip
+    return redirect_to root_path if query.blank?
 
-    conversation = Conversation.start!(content: q, enlistee: current_enlistee)
-    conversation.messages.create!(role: 'user', content: q)
+    conversation = Conversation.start!(content: query, enlistee: current_enlistee)
+    conversation.messages.create!(role: 'user', content: query)
     redirect_to conversation_path(conversation)
   end
 

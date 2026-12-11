@@ -43,6 +43,7 @@ RSpec.describe Comrade::Reply do
     # footerless-answer bug of 2026-11-12 (a repeated url shifted every
     # later marker by one).
 
+    # :reek:UtilityFunction — spec fixture, stateless by design.
     def search_frame(calls)
       tool_calls = calls.each_with_index.to_h do |(name, arguments), index|
         [index, { id: "call_#{ index }", name: name, arguments: JSON.generate(arguments) }]
@@ -50,6 +51,8 @@ RSpec.describe Comrade::Reply do
       { content: nil, tool_calls: tool_calls }
     end
 
+    # :reek:TooManyStatements — one test setup; splitting the stubs from
+    # the drive adds indirection to a fixture.
     def drive_reply(conversation, frames, search_results)
       reply = Comrade::Reply.new(conversation: conversation, content: 'a question')
       reply.append_message(role: 'user', content: 'a question')
@@ -99,6 +102,7 @@ RSpec.describe Comrade::Reply do
     # What's under test is the loop's own mechanics — what persists, what
     # numbers, what the cap pass carries.
 
+    # :reek:UtilityFunction — spec fixture, stateless by design.
     def search_frame(calls)
       tool_calls = calls.each_with_index.to_h do |(name, arguments), index|
         [index, { id: "call_#{ index }", name: name, arguments: JSON.generate(arguments) }]

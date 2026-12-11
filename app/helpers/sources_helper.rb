@@ -39,13 +39,17 @@ module SourcesHelper
     body, footer_urls = footer_map(message.content)
     marker_urls, = resolution_map(footer_urls, citations)
     safe_join(
-      body.split(/\n\n+/).reject(&:blank?).map do |paragraph|
-        plain = strip_resolved_markers(paragraph, marker_urls)
-        block = Commonmarker.to_html(sans_marker_ranges(sans_sup_tags(plain))).strip
-        # rubocop:disable-next Rails/OutputSafety
-        cite_sup_html(block).html_safe
-      end,
+      body.split(/\n\n+/).reject(&:blank?).map { |paragraph| cited_paragraph(paragraph, marker_urls) },
     )
+  end
+
+  # One paragraph, markdown-rendered: the resolved markers stripped to
+  # sentinels, the render, the sentinel swap.
+  def cited_paragraph(paragraph, marker_urls)
+    plain = strip_resolved_markers(paragraph, marker_urls)
+    block = Commonmarker.to_html(sans_marker_ranges(sans_sup_tags(plain))).strip
+    # rubocop:disable-next Rails/OutputSafety
+    cite_sup_html(block).html_safe
   end
 
   # The map paragraphs resolve [n] against, plus whether a declared

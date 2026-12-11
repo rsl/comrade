@@ -3,6 +3,8 @@ module Comrade
   # verifies — the tailnet is the perimeter, the cookie only remembers.
   # The model nests because the Comrade:: namespace belongs to the
   # services (Comrade::Reply and friends).
+  # :reek:MissingSafeMethod — the bang is the contract: the callers are
+  # controllers that want the failure loud.
   class Enlistee < ApplicationRecord
     self.table_name = 'comrades'
 

@@ -17,6 +17,8 @@ module Comrade
   # (gitignored) overrides it wholesale.
   # rubocop:disable-next Metrics/ClassLength — the reply loop plus its tool
   # registry and lanes; splitting it scatters one turn's story.
+  # :reek:TooManyMethods — same reason: the reply loop plus its tool
+  # registry and lanes; splitting it scatters one turn's story.
   class Reply
     DEFAULT_PROMPT = Rails.root.join('config/comrade_prompt.md')
     CUSTOM_PROMPT = Rails.root.join('config/comrade_prompt.custom.md')
@@ -109,6 +111,12 @@ module Comrade
     # search goes — the switch means what it says.
     IMAGE_DEFINITIONS = DEFINITIONS.reject { |definition| definition.dig(:function, :name) == 'web_search' }.freeze
 
+    # Mode → tool set: image mode swaps web search out (IMAGE_DEFINITIONS);
+    # every other mode rides the full registry. The key is the wire's mode
+    # string, hence the string key.
+    # rubocop:disable-next Style/StringHashKeys
+    TOOL_SETS = { 'images' => IMAGE_DEFINITIONS }.freeze
+
     def self.call(conversation:, content:, images: [], interrupted: nil, mode: nil)
       refs = images.map { |image| ImageStore.store(image) } if images.present?
       reply = new(conversation: conversation, content: content, mode: mode, images: images)
@@ -142,6 +150,12 @@ module Comrade
       @images = images
       # The stream sink is attached when the enumerator starts.
       @yielder = nil
+      # Turn bookkeeping starts when the enumerator is consumed
+      # (start_turn); the rebuild path pins the clock itself.
+      @t_start = nil
+      @turn_log = nil
+      @first_token_ms = nil
+      @clock = nil
     end
 
     # The user message is persisted eagerly (so validation errors surface
@@ -150,28 +164,30 @@ module Comrade
     def enumerator
       Enumerator.new do |yielder|
         @yielder = yielder
-        # The turn's clock: everything the stats carry (first token, total)
-        # measures from here, when the client's own foreman's clock starts.
-        @t_start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        # The foreman's log: the same timestamped lines the client's status
-        # narrates, kept server-side and persisted in stats — the log the
-        # reload renders, and the one the completed client render swaps to.
-        @turn_log = []
-        # The foreman's opening entry: which lane the turn rides, before any
-        # model bytes flow — the reader's status line hangs its phase
-        # narration and clock on this. Building the lane here also keeps a
-        # misconfigured env raising inside the consumed enumerator, so the
-        # transport still turns it into an error event rather than a 500.
-        # Effort is only named when pinned; compact drops the nil.
-        yielder << {
-          type: 'start',
-          lane: turn_lane.kind,
-          model: turn_lane.model,
-          effort: turn_lane.effort,
-        }.compact
-        log_turn("turn accepted — #{ accepted_parts }")
+        start_turn
         stream_into
       end
+    end
+
+    # The turn's opening: the clock and the foreman's log start here —
+    # everything the stats carry (first token, total) measures from when
+    # the client's own foreman's clock starts. The opening entry names
+    # the lane before any model bytes flow — the reader's status line
+    # hangs its phase narration and clock on this. Building the lane
+    # here also keeps a misconfigured env raising inside the consumed
+    # enumerator, so the transport still turns it into an error event
+    # rather than a 500. Effort is only named when pinned; compact drops
+    # the nil.
+    def start_turn
+      @t_start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @turn_log = []
+      yielder << {
+        type: 'start',
+        lane: turn_lane.kind,
+        model: turn_lane.model,
+        effort: turn_lane.effort,
+      }.compact
+      log_turn("turn accepted — #{ accepted_parts }")
     end
 
     def append_message(role:, content:, **fields)
@@ -352,6 +368,8 @@ module Comrade
     # The foreman's log line for a tool round — the same words the client
     # writes when the tool event arrives ("searched: x" / "searched
     # images: x" / "fetched: y").
+    # :reek:ControlParameter — the case dispatches on the tool name; that
+    # dispatch is the log's shape.
     def tool_log_line(name, arguments)
       case name
       when 'web_search'
@@ -601,7 +619,7 @@ module Comrade
     end
 
     def base_tools(mode)
-      mode == 'images' ? IMAGE_DEFINITIONS : DEFINITIONS
+      TOOL_SETS.fetch(mode, DEFINITIONS)
     end
 
     def turn_user_row(upto)
@@ -621,24 +639,29 @@ module Comrade
     # leaning on everything above it. `tools` is swapped per call (the
     # cap pass offers none, image mode offers no web search).
     def wire_request(model:, effort:, transcript:, system_lines: [], tools: DEFINITIONS)
-      # The clock rides the base prompt; the rebuild pins it to the turn's
-      # own time (see rebuilt_request), the live turn uses now.
-      base = "#{ prompt }\n\n#{ clock_line(@clock || Time.current) }"
-      messages = [{ role: 'system', content: base }, prefs_message].compact
-      messages.concat(transcript)
-      # System lines appended after the transcript, in order: the image
-      # mode's directive rides here, then the cap pass's final directive —
-      # each leans on everything above it.
-      system_lines.compact.each { |line| messages << { role: 'system', content: line } }
       request = {
         model: model,
-        messages: messages,
+        messages: wire_messages(transcript, system_lines),
         tools: tools,
         stream: true,
         max_tokens: 8192,
       }
       request[:reasoning_effort] = effort if effort
       request
+    end
+
+    # The messages array: the clock-riding base prompt, prefs, the
+    # transcript, then the system lines appended after it, in order —
+    # the image mode's directive, then the cap pass's final directive,
+    # each leaning on everything above it.
+    def wire_messages(transcript, system_lines)
+      # The clock rides the base prompt; the rebuild pins it to the turn's
+      # own time (see rebuilt_request), the live turn uses now.
+      base = "#{ prompt }\n\n#{ clock_line(@clock || Time.current) }"
+      messages = [{ role: 'system', content: base }, prefs_message].compact
+      messages.concat(transcript)
+      system_lines.compact.each { |line| messages << { role: 'system', content: line } }
+      messages
     end
 
     # The model's training prior fills any vacuum about the current date —
