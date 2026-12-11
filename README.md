@@ -64,9 +64,11 @@ that has already worked through most of these arguments — see
 
 ## Status
 
-Pre-alpha, single-user, built for one household. There is no auth, no
-multi-tenancy, and no stability promise. The schema and tool interface will
-churn. If that sounds like your kind of project, welcome.
+Pre-alpha, built for one household. There is no auth: a name enlists or
+claims a comrade, the cookie remembers, and the tokenless browser shares
+the commune. Nothing verifies any of it — the perimeter is your network.
+The schema and tool interface will churn. If that sounds like your kind
+of project, welcome.
 
 ## Setup
 

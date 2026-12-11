@@ -18,18 +18,23 @@ module Comrade
 
       attr_reader :base_url, :model, :api_key, :effort, :kind
 
-      def self.build(content)
-        new(content)
+      def self.build(content, images: [])
+        new(content, images: images)
       end
 
-      def initialize(content)
+      def initialize(content, images: [])
         @content = content
+        @images = images
         kind = ENV['COMRADE_LLM_FAST_BASE_URL'] ? default_kind : 'legacy'
         build_lane(kind)
         @effort = method("#{ kind }_effort").call
       end
 
       def default_kind
+        # Images always ride the slow lane: the fast model may be text-only
+        # (an ablit quant without its vision tower), and the slow model sees.
+        return 'slow' if @images.present? && ENV['COMRADE_LLM_SLOW_BASE_URL']
+
         invoked? && ENV['COMRADE_LLM_SLOW_BASE_URL'] ? 'slow' : 'fast'
       end
 

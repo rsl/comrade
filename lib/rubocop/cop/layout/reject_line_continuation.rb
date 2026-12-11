@@ -16,7 +16,12 @@ module RuboCop
         def on_new_investigation
           return unless processed_source.ast
 
-          bodies = heredoc_body_ranges
+          flag_continuations(heredoc_body_ranges)
+        end
+
+        private
+
+        def flag_continuations(bodies)
           processed_source.lines.each_with_index do |line, index|
             next unless line.rstrip.end_with?('\\')
 
@@ -27,12 +32,16 @@ module RuboCop
           end
         end
 
-        private
-
+        # Manual dispatch: loc's map class varies by node type;
+        # respond_to? is the duck check for the heredoc map.
+        # :reek:ManualDispatch
         def heredoc_body_ranges
-          processed_source.ast.each_node(:str, :dstr, :xstr)
-            .select { |node| node.loc.respond_to?(:heredoc_end) && node.loc.heredoc_end }
-            .map { |node| (node.loc.expression.last_line + 1)..(node.loc.heredoc_end.line - 1) }
+          processed_source.ast.each_node(:str, :dstr, :xstr).filter_map do |node|
+            loc = node.loc
+            next unless loc.respond_to?(:heredoc_end) && loc.heredoc_end
+
+            (loc.expression.last_line + 1)..(loc.heredoc_end.line - 1)
+          end
         end
 
         def offense_range(line, number)

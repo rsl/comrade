@@ -1,0 +1,22 @@
+<%# The rail's recents rows — shared by the application layout (initial
+    render, inside the rail-recents frame) and the Turbo frame layout
+    (re-fetches after main-frame navigations, so new conversations show
+    up and archived ones drop out without a body swap). `on` marks the
+    row whose path is the current request. %>
+<% Conversation.live.for_enlistee(current_enlistee).order(id: :desc).limit(20).each_with_index do |conversation, index| %>
+  <%= tag.div id: dom_id(conversation), class: 'flex items-start' do %>
+    <%= link_to conversation_path(conversation), data: { turbo_frame: 'main', turbo_action: 'advance', action: 'sidebar-drawer#navigate' },
+          class: class_names('c-idx min-w-0 grow', 'on': request.path == conversation_path(conversation)) do %>
+      <span class="c-idx-num"><%= format('%02d', index + 1) %></span>
+      <span class="c-idx-title"><%= conversation.title.presence || '(Untitled)' %></span>
+      <span class="c-idx-meta"><%= conversation.created_at.strftime('%a') %> · <%= conversation.messages.count %> turns</span>
+    <% end %>
+    <%# No × for the conversation you're in: archiving it would
+        yank the page out from under you. Leave first, then archive. %>
+    <% if request.path != conversation_path(conversation) %>
+      <%= link_to '×', archive_conversation_path(conversation), title: 'Archive',
+            data: { turbo_method: :patch, sidebar_edit_target: 'archive' },
+            class: 'hidden shrink-0 cursor-pointer px-1 pt-1 font-mono text-[0.594rem] text-kiosk hover:text-red-text' %>
+    <% end %>
+  <% end %>
+<% end %>

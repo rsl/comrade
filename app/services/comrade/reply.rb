@@ -15,6 +15,10 @@ module Comrade
   # The system prompt is config, never a row: the shipped voice lives in
   # config/comrade_prompt.md, and a personal comrade_prompt.custom.md
   # (gitignored) overrides it wholesale.
+  # rubocop:disable-next Metrics/ClassLength — the reply loop plus its tool
+  # registry and lanes; splitting it scatters one turn's story.
+  # :reek:TooManyMethods — same reason: the reply loop plus its tool
+  # registry and lanes; splitting it scatters one turn's story.
   class Reply
     DEFAULT_PROMPT = Rails.root.join('config/comrade_prompt.md')
     CUSTOM_PROMPT = Rails.root.join('config/comrade_prompt.custom.md')
@@ -83,19 +87,48 @@ module Comrade
       },
     ].freeze
 
+    # The escape hatch for attachments: the wire carries staged copies
+    # (downsampled past ~1280px), so when text in one is illegible the
+    # model calls read_image and the tool round delivers that image's
+    # full-resolution copy. Offered only when the turn's user row
+    # carries attachments.
+    READ_IMAGE_DEFINITION = {
+      type: 'function',
+      function: {
+        name: 'read_image',
+        description: <<~TEXT,
+          View one of the reader's attached images at full resolution. Attachments ride the conversation downscaled; call this when text or fine detail in one is illegible.
+        TEXT
+        parameters: {
+          type: 'object',
+          properties: { key: { type: 'string', description: "The attachment's key, from the [attachments] note" } },
+          required: ['key'],
+        },
+      },
+    }.freeze
+
     # Image mode's tool set: the image tool and page fetch stay, web
     # search goes — the switch means what it says.
     IMAGE_DEFINITIONS = DEFINITIONS.reject { |definition| definition.dig(:function, :name) == 'web_search' }.freeze
 
-    def self.call(conversation:, content:, interrupted: nil, mode: nil)
-      reply = new(conversation: conversation, content: content, mode: mode)
+    # Mode → tool set: image mode swaps web search out (IMAGE_DEFINITIONS);
+    # every other mode rides the full registry. The key is the wire's mode
+    # string, hence the string key.
+    # rubocop:disable-next Style/StringHashKeys
+    TOOL_SETS = { 'images' => IMAGE_DEFINITIONS }.freeze
+
+    def self.call(conversation:, content:, images: [], interrupted: nil, mode: nil)
+      refs = images.map { |image| ImageStore.store(image) } if images.present?
+      reply = new(conversation: conversation, content: content, mode: mode, images: images)
       persist_lead_in(reply, conversation, interrupted)
-      reply.append_message(role: 'user', content: content)
+      reply.append_message(role: 'user', content: content, images: refs.presence)
       reply.enumerator
     end
 
     # A retried reply: the user message persisted with the failed attempt,
-    # so only the lead-in (steered partial, resurrection) applies.
+    # so only the lead-in (steered partial, resurrection) applies. The
+    # re-sent staging payload never reaches here — call_retry is entered
+    # without images (refs live on the row).
     def self.call_retry(conversation:, content:, interrupted: nil, mode: nil)
       reply = new(conversation: conversation, content: content, mode: mode)
       persist_lead_in(reply, conversation, interrupted)
@@ -110,12 +143,19 @@ module Comrade
       conversation.resurrect if conversation.archived?
     end
 
-    def initialize(conversation:, content:, mode: nil)
+    def initialize(conversation:, content:, mode: nil, images: [])
       @conversation = conversation
       @content = content
       @mode = mode
+      @images = images
       # The stream sink is attached when the enumerator starts.
       @yielder = nil
+      # Turn bookkeeping starts when the enumerator is consumed
+      # (start_turn); the rebuild path pins the clock itself.
+      @t_start = nil
+      @turn_log = nil
+      @first_token_ms = nil
+      @clock = nil
     end
 
     # The user message is persisted eagerly (so validation errors surface
@@ -124,28 +164,30 @@ module Comrade
     def enumerator
       Enumerator.new do |yielder|
         @yielder = yielder
-        # The turn's clock: everything the stats carry (first token, total)
-        # measures from here, when the client's own foreman's clock starts.
-        @t_start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        # The foreman's log: the same timestamped lines the client's status
-        # narrates, kept server-side and persisted in stats — the log the
-        # reload renders, and the one the completed client render swaps to.
-        @turn_log = []
-        # The foreman's opening entry: which lane the turn rides, before any
-        # model bytes flow — the reader's status line hangs its phase
-        # narration and clock on this. Building the lane here also keeps a
-        # misconfigured env raising inside the consumed enumerator, so the
-        # transport still turns it into an error event rather than a 500.
-        # Effort is only named when pinned; compact drops the nil.
-        yielder << {
-          type: 'start',
-          lane: turn_lane.kind,
-          model: turn_lane.model,
-          effort: turn_lane.effort,
-        }.compact
-        log_turn("turn accepted — #{ accepted_parts }")
+        start_turn
         stream_into
       end
+    end
+
+    # The turn's opening: the clock and the foreman's log start here —
+    # everything the stats carry (first token, total) measures from when
+    # the client's own foreman's clock starts. The opening entry names
+    # the lane before any model bytes flow — the reader's status line
+    # hangs its phase narration and clock on this. Building the lane
+    # here also keeps a misconfigured env raising inside the consumed
+    # enumerator, so the transport still turns it into an error event
+    # rather than a 500. Effort is only named when pinned; compact drops
+    # the nil.
+    def start_turn
+      @t_start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @turn_log = []
+      yielder << {
+        type: 'start',
+        lane: turn_lane.kind,
+        model: turn_lane.model,
+        effort: turn_lane.effort,
+      }.compact
+      log_turn("turn accepted — #{ accepted_parts }")
     end
 
     def append_message(role:, content:, **fields)
@@ -161,19 +203,23 @@ module Comrade
     def rebuilt_request(upto:, model:, effort:, mode: nil)
       lines = []
       lines << IMAGE_MODE_DIRECTIVE if mode == 'images'
+      # The turn's own clock: the inspector reconstructs what the answer
+      # actually saw, not what time it is now.
+      @clock = upto.created_at
       wire_request(
         model: model,
         effort: effort,
         transcript: @conversation.to_transcript(before: upto),
         system_lines: lines,
-        tools: turn_tools_for(mode),
+        tools: turn_tools_for(mode, upto),
       )
     end
 
     # The tools a reconstructed turn rode: image mode's set when its
-    # stats say so, the full set otherwise.
-    def turn_tools_for(mode)
-      mode == 'images' ? IMAGE_DEFINITIONS : DEFINITIONS
+    # stats say so, the full set otherwise — plus the escape hatch when
+    # the turn's user row carried attachments.
+    def turn_tools_for(mode, upto)
+      tools_with_escape_hatch(base_tools(mode), turn_user_row(upto))
     end
 
     private
@@ -230,6 +276,18 @@ module Comrade
         tool_payload: { arguments: arguments, tool_call_id: tool_call[:id] }.merge(extra),
       )
       found
+    rescue JSON::ParserError
+      # Unparseable tool arguments are answered, not fatal — the model
+      # gets the miss as a tool result and can correct course. The
+      # rescue must reach the parse, which happens here, not in
+      # execute_tool.
+      append_message(
+        role: 'tool',
+        content: 'Invalid tool arguments',
+        tool_name: tool_call[:name],
+        tool_payload: { arguments: {}, tool_call_id: tool_call[:id] },
+      )
+      []
     end
 
     # One streaming request/response pass. Text deltas flow out as events;
@@ -305,27 +363,40 @@ module Comrade
       log_turn(tool_log_line(name, arguments))
       yielder << { type: 'tool', name: name }.merge(arguments)
       dispatch_tool(name, arguments, offset)
-    rescue JSON::ParserError
-      ['Invalid tool arguments', [], {}]
     end
 
     # The foreman's log line for a tool round — the same words the client
     # writes when the tool event arrives ("searched: x" / "searched
     # images: x" / "fetched: y").
+    # :reek:ControlParameter — the case dispatches on the tool name; that
+    # dispatch is the log's shape.
     def tool_log_line(name, arguments)
       case name
-      when 'web_search' then "searched: #{ arguments['query'] }"
-      when 'image_search' then "searched images: #{ arguments['query'] }"
-      else "fetched: #{ arguments['url'] }"
+      when 'web_search'
+        "searched: #{ arguments['query'] }"
+      when 'image_search'
+        "searched images: #{ arguments['query'] }"
+      when 'read_image'
+        "read image: #{ arguments['key'] }"
+      else
+        "fetched: #{ arguments['url'] }"
       end
     end
 
+    # rubocop:disable-next Metrics/MethodLength — four one-call arms; the
+    # multi-line case-branch shape doubles what one-liners used to be.
     def dispatch_tool(name, arguments, offset)
       case name
-      when 'web_search' then search_results(arguments['query'], offset)
-      when 'image_search' then image_results(arguments['query'])
-      when 'fetch_page' then fetch_content(arguments['url'], offset)
-      else ["Unknown tool: #{ name }", [], {}]
+      when 'web_search'
+        search_results(arguments['query'], offset)
+      when 'image_search'
+        image_results(arguments['query'])
+      when 'fetch_page'
+        fetch_content(arguments['url'], offset)
+      when 'read_image'
+        read_image_full(arguments['key'])
+      else
+        ["Unknown tool: #{ name }", [], {}]
       end
     end
 
@@ -381,10 +452,32 @@ module Comrade
       ["[#{ offset + 1 }] #{ url }\n\n#{ content }", [title: url, url: url], {}]
     end
 
+    # The model's escape hatch: the named attachment's full-resolution
+    # copy rides the tool row's payload as a ref — bytes stay on disk
+    # until the transcript turns them back into a data URL. Tool-role
+    # image content is not guaranteed across OpenAI-compatible
+    # endpoints (the portability caveat); if the live endpoint rejects
+    # the shape, the fallback is an image-bearing message right after
+    # the tool call.
+    def read_image_full(key)
+      ref = turn_user_row(nil)&.images&.detect do |candidate|
+        candidate['key'] == key || candidate.dig('full', 'key') == key
+      end
+      return ["No attached image has key #{ key } — work from the downscaled copies.", [], {}] unless ref
+
+      full = ref['full'] || ref
+      ["Full-resolution copy of attachment #{ key }.", [], image: full]
+    end
+
     def persist_answer(content, citations)
-      citations = citations.uniq { |citation| citation[:url] }.presence
-      row = append_message(role: 'assistant', content: content, citations: citations, stats: turn_stats)
-      yielder << { type: 'citations', citations: citations || [] } if citations
+      # The wire's numbering is the [n] markers' ground truth: citations
+      # persist in wire order, duplicates included — the raw list is what
+      # makes positional marker resolution exact when the model skips its
+      # Sources: footer (the footer is one of two resolution paths, never
+      # the storage format). Display dedupes at chip level (source_for /
+      # sourceChips), where the duplicate url collapses anyway.
+      row = append_message(role: 'assistant', content: content, citations: citations.presence, stats: turn_stats)
+      yielder << { type: 'citations', citations: citations } if citations
       # The row id rides the event (not the persisted stats) so the live
       # render's prompt link can target the row — the reload twin links
       # from the row itself.
@@ -517,9 +610,25 @@ module Comrade
       request.merge(tools: tool_definitions)
     end
 
-    # The tools on offer this turn: image mode swaps web search out.
+    # The tools on offer this turn: image mode swaps web search out; a
+    # turn whose user row carries attachments adds the full-res escape
+    # hatch. The turn's user row is always the transcript's last one —
+    # both entry points persist (or find) it before streaming starts.
     def turn_tools
-      @mode == 'images' ? IMAGE_DEFINITIONS : DEFINITIONS
+      tools_with_escape_hatch(base_tools(@mode), turn_user_row(nil))
+    end
+
+    def base_tools(mode)
+      TOOL_SETS.fetch(mode, DEFINITIONS)
+    end
+
+    def turn_user_row(upto)
+      scope = @conversation.messages.where(role: 'user')
+      (upto ? scope.where(id: ...upto.id) : scope).last
+    end
+
+    def tools_with_escape_hatch(base, user_row)
+      user_row&.images.present? ? base + [READ_IMAGE_DEFINITION] : base
     end
 
     # The request body's shape — shared by the live payload and the
@@ -530,21 +639,36 @@ module Comrade
     # leaning on everything above it. `tools` is swapped per call (the
     # cap pass offers none, image mode offers no web search).
     def wire_request(model:, effort:, transcript:, system_lines: [], tools: DEFINITIONS)
-      messages = [{ role: 'system', content: prompt }, prefs_message].compact
-      messages.concat(transcript)
-      # System lines appended after the transcript, in order: the image
-      # mode's directive rides here, then the cap pass's final directive —
-      # each leans on everything above it.
-      system_lines.compact.each { |line| messages << { role: 'system', content: line } }
       request = {
         model: model,
-        messages: messages,
+        messages: wire_messages(transcript, system_lines),
         tools: tools,
         stream: true,
         max_tokens: 8192,
       }
       request[:reasoning_effort] = effort if effort
       request
+    end
+
+    # The messages array: the clock-riding base prompt, prefs, the
+    # transcript, then the system lines appended after it, in order —
+    # the image mode's directive, then the cap pass's final directive,
+    # each leaning on everything above it.
+    def wire_messages(transcript, system_lines)
+      # The clock rides the base prompt; the rebuild pins it to the turn's
+      # own time (see rebuilt_request), the live turn uses now.
+      base = "#{ prompt }\n\n#{ clock_line(@clock || Time.current) }"
+      messages = [{ role: 'system', content: base }, prefs_message].compact
+      messages.concat(transcript)
+      system_lines.compact.each { |line| messages << { role: 'system', content: line } }
+      messages
+    end
+
+    # The model's training prior fills any vacuum about the current date —
+    # "now == 2025" — so every request states the real clock. The zone is
+    # the house zone (config.time_zone).
+    def clock_line(clock)
+      "Right now it is #{ clock.strftime('%A, %B %-d, %Y at %-l:%M %P %Z') }."
     end
 
     # Prefs ride as a second system message layered after the base prompt —
@@ -581,7 +705,7 @@ module Comrade
     # per reply, not per process.
 
     def turn_lane
-      @turn_lane ||= TurnLane.build(@content)
+      @turn_lane ||= TurnLane.build(@content, images: @images)
     end
   end
 end
