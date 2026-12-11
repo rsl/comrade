@@ -57,7 +57,7 @@ Structured data goes in jsonb columns, not new tables.
 
 The shell contract — the fixed `inset` shell, visual-viewport sizing,
 the twin-render rule, `c-` component classes — lives in
-`docs/design.md`.
+`.agent-notes/design/ledger.md`.
 
 ## Comrades (designed 2026-10-24, not built yet)
 

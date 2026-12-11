@@ -101,7 +101,8 @@ bundled.
 - The app is a fixed `inset`-shell: the document never scrolls; only
   the transcript panel scrolls internally, and all stream-reader
   scrolling targets the panel, never `window`. The full contract —
-  visual-viewport sizing, the twin-render rule — is `docs/design.md`.
+  visual-viewport sizing, the twin-render rule — is
+  `.agent-notes/design/ledger.md`.
 - Viewport units cannot express "minus keyboard" on iOS: the shell
   sizes from `visualViewport.height`, never `100vh`-family units. Never
   reintroduce document-scroll states or `100vh`-family sizing for
