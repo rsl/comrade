@@ -18,3 +18,7 @@ summary: Deferred asks and permission boundaries from the Ledger slice-1 build s
 
 - **RESOLVED 2026-11-14.** The duplicate retry event rode double-encoded on the wire (`duplicate_stream` yielded pre-formatted SSE lines that `reply_enumerator` re-wrapped with `to_json`). Fixed: the hash rides raw and the enumerator does the one wrapping.
 - **RESOLVED 2026-11-14.** The "Invalid tool arguments" rescue was dead code — the JSON parse happened in `run_tool_call` before `execute_tool`'s rescue. Fixed: the rescue now reaches the parse in `run_tool_call`, answering the miss as a tool result; the now-dead arm left `execute_tool`.
+
+# Diagnostic session (2026-11-26)
+
+- **POST through the app denied.** A direct `curl -X POST http://localhost:1917/conversations` (connection-check message, cookie auth) was denied by the permission policy. Branch taken: no write-path test through the UI; the LLM lanes were probed directly instead (read-only curl to the configured endpoints) and both answered. If an end-to-end reply test is ever needed, run it from a browser session, not a shell POST.
