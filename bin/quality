@@ -9,7 +9,11 @@ echo '== rubocop =='
 bundle exec rubocop --color || fail=1
 
 echo '== reek =='
-bundle exec reek || fail=1
+# Explicit file list: bare reek treats piped STDIN as the source to
+# analyze, so non-tty shells (agents, hooks) silently scan nothing.
+# Mirrors the sibling runners, which always pass files.
+ruby_files=$(git ls-files --cached --others --exclude-standard -- '*.rb' '*.rake' 'Rakefile' 'Gemfile' | grep -v '^tmp/')
+bundle exec reek --force-exclusion --color $ruby_files || fail=1
 
 echo '== herb =='
 bundle exec herb lint app/views || fail=1
